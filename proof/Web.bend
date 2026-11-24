@@ -55,6 +55,48 @@ def scon_cong(x, y, as, bs, e1, e2):
   %e2 : {SCon{Chr{x}, as} == SCon{Chr{x}, _} : String}
   {==}
 
+# str.eq is the loop str.eq.go(a, b, True{}): true only if every code so far
+# was equal (ok) and the two ended together.
+law str_eq_go_ok:
+  for a: String
+  for b: String
+  for ok: Bool
+  for h: {W.str.eq.go(a, b, ok) == True{} : Bool}
+  {ok == True{} : Bool}
+
+def str_eq_go_ok(a, b, ok, h):
+  match a b ok:
+    case SNil{} SNil{} o:
+      h
+    case SNil{} SCon{c, bs} o:
+      L.clash({o == True{} : Bool}, h)
+    case SCon{Chr{x}, as} SNil{} o:
+      L.clash({o == True{} : Bool}, h)
+    case SCon{Chr{x}, as} SCon{Chr{y}, bs} True{}:
+      {==}
+    case SCon{Chr{x}, as} SCon{Chr{y}, bs} False{}:
+      L.clash({False{} == True{} : Bool}, h)
+
+law str_eq_go_sound:
+  for a: String
+  for b: String
+  for ok: Bool
+  for +h: {W.str.eq.go(a, b, ok) == True{} : Bool}
+  {a == b : String}
+
+def str_eq_go_sound(a, b, ok, h):
+  match a b ok:
+    case SNil{} SNil{} o:
+      {==}
+    case SNil{} SCon{c, bs} o:
+      L.clash({SNil{} == SCon{c, bs} : String}, h)
+    case SCon{Chr{x}, as} SNil{} o:
+      L.clash({SCon{Chr{x}, as} == SNil{} : String}, h)
+    case SCon{Chr{+x}, +as} SCon{Chr{+y}, +bs} True{}:
+      scon_cong(x, y, as, bs, u32_eq_sound(x, y, str_eq_go_ok(as, bs, U32.is_eq(x, y), h)), str_eq_go_sound(as, bs, U32.is_eq(x, y), h))
+    case SCon{Chr{x}, as} SCon{Chr{y}, bs} False{}:
+      L.clash({SCon{Chr{x}, as} == SCon{Chr{y}, bs} : String}, h)
+
 law str_eq_sound:
   for a: String
   for b: String
@@ -62,27 +104,26 @@ law str_eq_sound:
   {a == b : String}
 
 def str_eq_sound(a, b, h):
-  match a b:
-    case SNil{} SNil{}:
+  str_eq_go_sound(a, b, True{}, h)
+
+law str_eq_go_refl:
+  for a: String
+  {W.str.eq.go(a, a, True{}) == True{} : Bool}
+
+def str_eq_go_refl(a):
+  match a:
+    case SNil{}:
       {==}
-    case SNil{} SCon{c, bs}:
-      L.clash({SNil{} == SCon{c, bs} : String}, h)
-    case SCon{Chr{x}, as} SNil{}:
-      L.clash({SCon{Chr{x}, as} == SNil{} : String}, h)
-    case SCon{Chr{+x}, +as} SCon{Chr{+y}, +bs}:
-      L.and.both(U32.is_eq(x, y), W.str.eq(as, bs), {SCon{Chr{x}, as} == SCon{Chr{y}, bs} : String}, h,
-        e1 => e2 => scon_cong(x, y, as, bs, u32_eq_sound(x, y, e1), str_eq_sound(as, bs, e2)))
+    case SCon{Chr{+x}, +as}:
+      %Equal.sym(Bool, U32.is_eq(x, x), True{}, u32_eq_refl(x)) : {W.str.eq.go(as, as, _) == True{} : Bool}
+      str_eq_go_refl(as)
 
 law str_eq_refl:
   for a: String
   {W.str.eq(a, a) == True{} : Bool}
 
 def str_eq_refl(a):
-  match a:
-    case SNil{}:
-      {==}
-    case SCon{Chr{+x}, +as}:
-      L.and.intro(U32.is_eq(x, x), W.str.eq(as, as), u32_eq_refl(x), str_eq_refl(as))
+  str_eq_go_refl(a)
 
 # Two strings equal where their parts are, for the five attributes.
 law pair_sound:
@@ -738,11 +779,11 @@ def self_kept(vs):
 # The page's two laws
 # -------------------
 
-law diff_self:
+law diff_self_spec:
   for +a: W.Html
-  {W.diff(a, a) == W.EKeep{} : W.Edit}
+  {W.kid.edit(W.diff.kids([a], [a]), a) == W.EKeep{} : W.Edit}
 
-def diff_self(a):
+def diff_self_spec(a):
   match a:
     case W.HText{+s}:
       %Equal.sym(Bool, W.str.eq(s, s), True{}, str_eq_refl(s)) : {W.edit.text(_, s) == W.EKeep{} : W.Edit}
@@ -764,12 +805,12 @@ def diff_self(a):
         {W.edit.raw(True{}, W.edit.attrs(True{}, as), W.edit.html(_, h), W.HRaw{t, k, as, h}) == W.EKeep{} : W.Edit}
       {==}
 
-law diff_apply:
+law diff_apply_spec:
   for +a: W.Html
   for +b: W.Html
-  {W.apply(W.diff(a, b), a) == b : W.Html}
+  {W.apply(W.kid.edit(W.diff.kids([a], [b]), b), a) == b : W.Html}
 
-def diff_apply(a, b):
+def diff_apply_spec(a, b):
   match a b:
     case W.HText{+s1} W.HText{+s2}:
       Equal.cong(List<&2, W.Html>, W.Html, hs => W.html.first(hs, W.HText{s1}),
@@ -807,6 +848,156 @@ def diff_apply(a, b):
       Equal.cong(List<&2, W.Html>, W.Html, hs => W.html.first(hs, W.HRaw{t1, k1, a1, h1}),
         W.apply.kids(W.diff.kids([W.HRaw{t1, k1, a1, h1}], [W.HRaw{t2, k2, a2, h2}]), [W.HRaw{t1, k1, a1, h1}]), [W.HRaw{t2, k2, a2, h2}],
         diff_apply_kids([W.HRaw{t1, k1, a1, h1}], [W.HRaw{t2, k2, a2, h2}]))
+
+# The loop is diff.kids
+# ---------------------
+
+# Lists of edits: appending nothing, appending in either order, and the
+# reversing loop as a reverse and an append.
+law app_nil:
+  for xs: List<&2, W.Kid>
+  {List.append(&2, W.Kid, xs, Nil{}) == xs : List<&2, W.Kid>}
+
+def app_nil(xs):
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      %app_nil(t) : {h <> List.append(&2, W.Kid, t, Nil{}) == h <> _ : List<&2, W.Kid>}
+      {==}
+
+law app_assoc:
+  for xs: List<&2, W.Kid>
+  for +ys: List<&2, W.Kid>
+  for +zs: List<&2, W.Kid>
+  {List.append(&2, W.Kid, List.append(&2, W.Kid, xs, ys), zs) == List.append(&2, W.Kid, xs, List.append(&2, W.Kid, ys, zs)) : List<&2, W.Kid>}
+
+def app_assoc(xs, ys, zs):
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      %app_assoc(t, ys, zs) : {h <> List.append(&2, W.Kid, List.append(&2, W.Kid, t, ys), zs) == h <> _ : List<&2, W.Kid>}
+      {==}
+
+law rev_go:
+  for xs: List<&2, W.Kid>
+  for +acc: List<&2, W.Kid>
+  {List.reverse.go(&2, W.Kid, xs, acc) == List.append(&2, W.Kid, List.reverse(&2, W.Kid, xs), acc) : List<&2, W.Kid>}
+
+def rev_go(xs, acc):
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      %Equal.sym(List<&2, W.Kid>, List.reverse.go(&2, W.Kid, t, h <> acc), List.append(&2, W.Kid, List.reverse(&2, W.Kid, t), h <> acc), rev_go(t, h <> acc)) :
+        {_ == List.append(&2, W.Kid, List.reverse.go(&2, W.Kid, t, [h]), acc) : List<&2, W.Kid>}
+      %Equal.sym(List<&2, W.Kid>, List.reverse.go(&2, W.Kid, t, [h]), List.append(&2, W.Kid, List.reverse(&2, W.Kid, t), [h]), rev_go(t, [h])) :
+        {List.append(&2, W.Kid, List.reverse(&2, W.Kid, t), h <> acc) == List.append(&2, W.Kid, _, acc) : List<&2, W.Kid>}
+      Equal.sym(List<&2, W.Kid>, List.append(&2, W.Kid, List.append(&2, W.Kid, List.reverse(&2, W.Kid, t), [h]), acc),
+        List.append(&2, W.Kid, List.reverse(&2, W.Kid, t), h <> acc), app_assoc(List.reverse(&2, W.Kid, t), [h], acc))
+
+# Reversed with k in front, then r: reversed, then k and r.
+law rev_cons_app:
+  for +k: W.Kid
+  for +acc: List<&2, W.Kid>
+  for +r: List<&2, W.Kid>
+  {List.append(&2, W.Kid, List.reverse(&2, W.Kid, k <> acc), r) == List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), k <> r) : List<&2, W.Kid>}
+
+def rev_cons_app(k, acc, r):
+  %Equal.sym(List<&2, W.Kid>, List.reverse.go(&2, W.Kid, acc, [k]), List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), [k]), rev_go(acc, [k])) :
+    {List.append(&2, W.Kid, _, r) == List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), k <> r) : List<&2, W.Kid>}
+  app_assoc(List.reverse(&2, W.Kid, acc), [k], r)
+
+# One more edit k in front: what the loop gives with k kept, the reversed
+# edits so far and then k.
+law loop_step:
+  for +k: W.Kid
+  for +acc: List<&2, W.Kid>
+  for -l: List<&2, W.Kid>
+  for +r: List<&2, W.Kid>
+  for e: {l == List.append(&2, W.Kid, List.reverse(&2, W.Kid, k <> acc), r) : List<&2, W.Kid>}
+  {l == List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), k <> r) : List<&2, W.Kid>}
+
+def loop_step(k, acc, l, r, e):
+  Equal.trans(List<&2, W.Kid>, l, List.append(&2, W.Kid, List.reverse(&2, W.Kid, k <> acc), r), List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), k <> r),
+    e, rev_cons_app(k, acc, r))
+
+# diff.kids.loop(olds, news, acc) is the edits in acc, reversed, then
+# diff.kids(olds, news).
+law loop_eq:
+  for olds: List<&2, W.Html>
+  for news: List<&2, W.Html>
+  for +acc: List<&2, W.Kid>
+  {W.diff.kids.loop(olds, news, acc) == List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), W.diff.kids(olds, news)) : List<&2, W.Kid>}
+
+def loop_eq(olds, news, acc):
+  match olds news:
+    case Nil{} Nil{}:
+      Equal.sym(List<&2, W.Kid>, List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc), Nil{}), List.reverse(&2, W.Kid, acc),
+        app_nil(List.reverse(&2, W.Kid, acc)))
+    case Con{o, +os} Nil{}:
+      loop_step(W.KDrop{}, acc, W.diff.kids.loop(os, Nil{}, W.KDrop{} <> acc), W.diff.kids(os, Nil{}), loop_eq(os, Nil{}, W.KDrop{} <> acc))
+    case Nil{} Con{+n, +ns}:
+      loop_step(W.KAdd{n}, acc, W.diff.kids.loop(Nil{}, ns, W.KAdd{n} <> acc), W.diff.kids(Nil{}, ns), loop_eq(Nil{}, ns, W.KAdd{n} <> acc))
+    case Con{W.HText{+s1}, +os} Con{W.HText{+s2}, +ns}:
+      loop_step(W.KSame{W.edit.text(W.str.eq(s1, s2), s2)}, acc,
+        W.diff.kids.loop(os, ns, W.KSame{W.edit.text(W.str.eq(s1, s2), s2)} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.edit.text(W.str.eq(s1, s2), s2)} <> acc))
+    case Con{W.HNode{+t1, +k1, +a1, +c1}, +os} Con{W.HNode{+t2, +k2, +a2, +c2}, +ns}:
+      %loop_eq(c1, c2, Nil{}) :
+        {W.diff.kids.loop(os, ns, W.KSame{W.edit.node(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), w => W.diff.kids.loop(c1, c2, Nil{}), W.HNode{t2, k2, a2, c2})} <> acc)
+          == List.append(&2, W.Kid, List.reverse(&2, W.Kid, acc),
+               W.KSame{W.edit.node(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), w => _, W.HNode{t2, k2, a2, c2})} <> W.diff.kids(os, ns)) : List<&2, W.Kid>}
+      loop_step(W.KSame{W.edit.node(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), w => W.diff.kids.loop(c1, c2, Nil{}), W.HNode{t2, k2, a2, c2})}, acc,
+        W.diff.kids.loop(os, ns, W.KSame{W.edit.node(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), w => W.diff.kids.loop(c1, c2, Nil{}), W.HNode{t2, k2, a2, c2})} <> acc),
+        W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.edit.node(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), w => W.diff.kids.loop(c1, c2, Nil{}), W.HNode{t2, k2, a2, c2})} <> acc))
+    case Con{W.HRaw{+t1, +k1, +a1, +h1}, +os} Con{W.HRaw{+t2, +k2, +a2, +h2}, +ns}:
+      loop_step(W.KSame{W.edit.raw(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), W.edit.html(W.str.eq(h1, h2), h2), W.HRaw{t2, k2, a2, h2})}, acc,
+        W.diff.kids.loop(os, ns, W.KSame{W.edit.raw(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), W.edit.html(W.str.eq(h1, h2), h2), W.HRaw{t2, k2, a2, h2})} <> acc),
+        W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.edit.raw(W.str.eq(t1, t2) && W.str.eq(k1, k2), W.edit.attrs(W.attrs.eq(a1, a2), a2), W.edit.html(W.str.eq(h1, h2), h2), W.HRaw{t2, k2, a2, h2})} <> acc))
+    case Con{W.HText{s1}, +os} Con{W.HNode{+t2, +k2, +a2, +c2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}} <> acc))
+    case Con{W.HText{s1}, +os} Con{W.HRaw{+t2, +k2, +a2, +h2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}} <> acc))
+    case Con{W.HNode{t1, k1, a1, c1}, +os} Con{W.HText{+s2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HText{s2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HText{s2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HText{s2}}} <> acc))
+    case Con{W.HNode{t1, k1, a1, c1}, +os} Con{W.HRaw{+t2, +k2, +a2, +h2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HRaw{t2, k2, a2, h2}}} <> acc))
+    case Con{W.HRaw{t1, k1, a1, h1}, +os} Con{W.HText{+s2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HText{s2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HText{s2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HText{s2}}} <> acc))
+    case Con{W.HRaw{t1, k1, a1, h1}, +os} Con{W.HNode{+t2, +k2, +a2, +c2}, +ns}:
+      loop_step(W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}}, acc, W.diff.kids.loop(os, ns, W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}} <> acc), W.diff.kids(os, ns),
+        loop_eq(os, ns, W.KSame{W.ESwap{W.HNode{t2, k2, a2, c2}}} <> acc))
+
+# The page's two laws, of diff (the loop) through diff.kids
+# --------------------------------------------------------
+
+law diff_self:
+  for +a: W.Html
+  {W.diff(a, a) == W.EKeep{} : W.Edit}
+
+def diff_self(a):
+  %Equal.sym(List<&2, W.Kid>, W.diff.kids.loop([a], [a], Nil{}), W.diff.kids([a], [a]), loop_eq([a], [a], Nil{})) :
+    {W.kid.edit(_, a) == W.EKeep{} : W.Edit}
+  diff_self_spec(a)
+
+law diff_apply:
+  for +a: W.Html
+  for +b: W.Html
+  {W.apply(W.diff(a, b), a) == b : W.Html}
+
+def diff_apply(a, b):
+  %Equal.sym(List<&2, W.Kid>, W.diff.kids.loop([a], [b], Nil{}), W.diff.kids([a], [b]), loop_eq([a], [b], Nil{})) :
+    {W.apply(W.kid.edit(_, b), a) == b : W.Html}
+  diff_apply_spec(a, b)
 
 # Escaped text has no < > or "
 # ----------------------------

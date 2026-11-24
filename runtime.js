@@ -52,17 +52,80 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     return last;
   };
 
+  // A failure is told (host.error, and the console) and the page goes on. An
+  // input whose step throws (a stack too small for it, as an iPhone's
+  // JavaScript stack is next to a desktop's) is dropped, the state as it was.
+  // A diff that throws edits nothing: the DOM stays the last view drawn, and
+  // the next is diffed against that. An edit that throws leaves the DOM half
+  // done, so it is built again whole from the new view (the text in its
+  // boxes kept, by id). An effect that throws is skipped. Before, a throw
+  // ended the step half way, and on an iPhone every step threw (11-23: no tap
+  // did anything, nothing sent, until a reload).
+  const fail = (what, tag, e) => {
+    const text = what + " (" + tag + "): " + ((e && e.message) || String(e));
+    try {
+      console.error("bend-frp: " + text, e);
+      host.error?.(text);
+    } catch (_) {}
+  };
+
+  const rebuild = (v) => {
+    const fresh = create(v);
+    for (const old of node?.querySelectorAll?.("input[id], textarea[id]") ?? []) {
+      const now = fresh.querySelector?.("#" + CSS.escape(old.id));
+      if (now && "value" in now && old.type !== "file") now.value = old.value;
+    }
+    if (node && node.parentNode) node.parentNode.replaceChild(fresh, node);
+    else root.appendChild(fresh);
+    node = fresh;
+    host.rebuilt?.();
+  };
+
+  // true when the DOM is now v
+  const draw = (v, tag) => {
+    if (!view) {
+      node = root.appendChild(create(v));
+      return true;
+    }
+    let edit;
+    try {
+      edit = W.diff(view, v);
+    } catch (e) {
+      fail("the page was not redrawn", tag, e);
+      return false;
+    }
+    try {
+      node = walk(node, edit);
+    } catch (e) {
+      fail("the page was drawn again whole", tag, e);
+      rebuild(v);
+    }
+    return true;
+  };
+
   const fire = (tag, value) => {
     queue.push({ $: "Input", at: stamp(), tag, value });
     if (busy) return;
     busy = true;
     try {
       while (queue.length) {
-        const r = App.step(state, queue.shift());
+        const input = queue.shift();
+        let r;
+        try {
+          r = App.step(state, input);
+        } catch (e) {
+          fail("an input was dropped", input.tag, e);
+          continue;
+        }
         state = r.fst;
-        node = view ? walk(node, W.diff(view, r.snd.view)) : root.appendChild(create(r.snd.view));
-        view = r.snd.view;
-        each(r.snd.effects, perform);
+        if (draw(r.snd.view, input.tag)) view = r.snd.view;
+        each(r.snd.effects, (fx) => {
+          try {
+            perform(fx);
+          } catch (e) {
+            fail("an effect failed", fx.tag ?? fx.$, e);
+          }
+        });
       }
     } finally {
       busy = false;

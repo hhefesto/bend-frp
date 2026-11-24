@@ -295,12 +295,25 @@ runs a window:
   gives `b` (`page_diff_apply`) and that `diff(a, a)` keeps everything
   (`page_diff_self`). Children compare by place: one whose tag or key changed
   is built afresh, so removing a child from the middle rebuilds those after it.
+  The diff runs in the browser, so it is loops: `str.eq` and `diff.kids.loop`
+  are tail calls, which Bend's JavaScript makes `for` loops, and take no
+  stack per character or per child (an iPhone's JavaScript stack is a fraction
+  of a desktop's: mugen-app's chat, whose messages run to thousands of
+  characters, overflowed it at every step). `proof/Web.bend` proves the loop
+  gives `diff.kids`'s edits (`loop_eq`), and the two laws above of the loop.
 - `runtime.js` is what must be JavaScript: it turns DOM events into timed
   `Input` occurrences (their times from `Web.bend`'s `stamp`), calls the step
   (Bend compiles it with `bend page.html -o dist`), and does each edit `diff`
   gives with a DOM call or two. It also builds new nodes, writes an element's
   changed attributes (properties for `value`, `checked`, `disabled` and
-  `selected`), keeps the listeners, and does the effects.
+  `selected`), keeps the listeners, and does the effects. A step that throws
+  is told (`host.error`, and the console) and the page goes on: an input
+  whose step throws is dropped, the state as it was; a diff that throws edits
+  nothing (the DOM stays the last view); an edit that throws has the page
+  built again whole from the new view (the text in its inputs kept;
+  `host.rebuilt` then); an effect that throws is skipped. (Before, a throw
+  ended the step half way: the state moved on, the DOM did not, the effects
+  were lost, and every later step threw again.)
 - Effects (as reflex-dom's): `Http` requests, `After` timers, `Focus`, `Host`
   (the page's own functions); WebSockets (`WsOpen`, `WsSend`, `WsClose`: an
   input when one opens, one for each message, one when it closes); the page's

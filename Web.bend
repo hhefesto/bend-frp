@@ -154,15 +154,22 @@ type Kid is Data:
   KDrop{}
   KAdd{+node: Html}
 
-# Equality of strings and attributes, code by code.
-def str.eq(a: String, b: String) -> Bool:
-  match a b:
-    case SNil{} SNil{}:
-      True{}
-    case SCon{Chr{x}, as} SCon{Chr{y}, bs}:
-      U32.is_eq(x, y) && str.eq(as, bs)
-    case x y:
+# Equality of strings and attributes, code by code. A tail call, so a loop:
+# its depth does not grow with the strings (a page's ready-made HTML runs to
+# tens of thousands of codes, past what an iPhone's JavaScript stack holds
+# when each code is a frame), and it stops at the first two codes that
+# differ (ok: the codes so far were equal).
+def str.eq.go(a: String, b: String, ok: Bool) -> Bool:
+  match a b ok:
+    case SNil{} SNil{} o:
+      o
+    case SCon{Chr{x}, as} SCon{Chr{y}, bs} True{}:
+      str.eq.go(as, bs, U32.is_eq(x, y))
+    case x y o:
       False{}
+
+def str.eq(a: String, b: String) -> Bool:
+  str.eq.go(a, b, True{})
 
 # An attribute as three parts: which kind it is, and its two strings; made
 # back from them.
@@ -319,6 +326,30 @@ def diff.kids(olds: List<&2, Html>, news: List<&2, Html>) -> List<&2, Kid>:
     case Con{o, os} Con{n, ns}:
       KSame{ESwap{n}} <> diff.kids(os, ns)
 
+# diff.kids as a loop: the edits so far kept reversed in acc, so that a long
+# row of children (a chat's items, a run's calls) costs no stack: JavaScript
+# has no loop for a call that is not last (`k <> diff.kids(os, ns)` takes a
+# frame per child), and an iPhone's stack holds far fewer frames than a
+# desktop's. The same edits as diff.kids (proof/Web.bend: loop_eq).
+def diff.kids.loop(olds: List<&2, Html>, news: List<&2, Html>, acc: List<&2, Kid>) -> List<&2, Kid>:
+  match olds news:
+    case Nil{} Nil{}:
+      List.reverse(&2, Kid, acc)
+    case Con{o, os} Nil{}:
+      diff.kids.loop(os, Nil{}, KDrop{} <> acc)
+    case Nil{} Con{n, ns}:
+      diff.kids.loop(Nil{}, ns, KAdd{n} <> acc)
+    case Con{HText{s1}, os} Con{HText{+s2}, ns}:
+      diff.kids.loop(os, ns, KSame{edit.text(str.eq(s1, s2), s2)} <> acc)
+    case Con{HNode{t1, k1, a1, c1}, os} Con{HNode{+t2, +k2, +a2, +c2}, ns}:
+      diff.kids.loop(os, ns, KSame{edit.node(str.eq(t1, t2) && str.eq(k1, k2), edit.attrs(attrs.eq(a1, a2), a2), w => diff.kids.loop(c1, c2, Nil{}),
+        HNode{t2, k2, a2, c2})} <> acc)
+    case Con{HRaw{t1, k1, a1, h1}, os} Con{HRaw{+t2, +k2, +a2, +h2}, ns}:
+      diff.kids.loop(os, ns, KSame{edit.raw(str.eq(t1, t2) && str.eq(k1, k2), edit.attrs(attrs.eq(a1, a2), a2), edit.html(str.eq(h1, h2), h2),
+        HRaw{t2, k2, a2, h2})} <> acc)
+    case Con{o, os} Con{n, ns}:
+      diff.kids.loop(os, ns, KSame{ESwap{n}} <> acc)
+
 def kid.edit(ks: List<&2, Kid>, b: Html) -> Edit:
   match ks:
     case Con{KSame{e}, rest}:
@@ -326,9 +357,9 @@ def kid.edit(ks: List<&2, Kid>, b: Html) -> Edit:
     case x:
       ESwap{b}
 
-# The edit that makes the view a into b.
+# The edit that makes the view a into b: diff.kids's, by the loop.
 def diff(a: Html, +b: Html) -> Edit:
-  kid.edit(diff.kids([a], [b]), b)
+  kid.edit(diff.kids.loop([a], [b], Nil{}), b)
 
 # What an edit means: what it makes of the old node (and the children's
 # edits, of the old children). LAWS.bend: applying diff(a, b) to a gives b,
