@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-11-28 11:16:18.997611980 -0600
++++ b/Web.bend	2026-11-28 11:16:19.000984810 -0600
+@@ -726,7 +726,7 @@
+ def fields.next(len: Bool, colon: Bool, one: Bool, zero: Bool, +n: Nat, +c: U32, cur: String, acc: List<&2, String>) -> Fields:
+   match len colon one zero:
+     case True{} True{} _ True{}:
+-      Fields{True{}, 0n, "", "" <> acc}
++      Fields{True{}, 0n, "", acc}
+     case True{} True{} _ False{}:
+       Fields{False{}, n, "", acc}
+     case True{} False{} _ _:

@@ -907,3 +907,44 @@ law page_diff_self:
 law page_escape_safe:
   for s: String
   {W.safe(W.escape(s)) == True{} : Bool}
+
+# Steps that keep the view (Web.bend's app.keep): a Draw is app's step, the
+# new state's view and the effects; a Keep draws nothing, so the page shows
+# what it showed, which is the new state's view when that view is the old
+# one's (what an app says by a Keep).
+law page_keep_draw:
+  for ~S: Data
+  for ~view: S -> W.Html
+  for +t: S
+  for fx: List<&2, W.Effect>
+  {W.app.keep.out(~S, ~view, (t, W.Draw{fx})) == (t, W.Out{view(t), fx}) : S & W.Out}
+
+law page_keep_keep:
+  for ~S: Data
+  for ~view: S -> W.Html
+  for +t: S
+  for fx: List<&2, W.Effect>
+  {W.app.keep.out(~S, ~view, (t, W.Keep{fx})) == (t, W.Same{fx}) : S & W.Out}
+
+law page_keep_shown:
+  for ~S: Data
+  for ~view: S -> W.Html
+  for +s: S
+  for +t: S
+  for fx: List<&2, W.Effect>
+  for h: {view(t) == view(s) : W.Html}
+  {W.shown(view(s), W.Same{fx}) == view(t) : W.Html}
+
+law page_draw_shown:
+  for +was: W.Html
+  for +v: W.Html
+  for fx: List<&2, W.Effect>
+  {W.shown(was, W.Out{v, fx}) == v : W.Html}
+
+# Answers (Web.bend's fields): what runtime.js writes reads back as it was,
+# for fields of no characters, of one, and of a colon and digits.
+law page_fields_empty:
+  {W.fields(W.fields.write(["", ""])) == ["", ""] : List<&2, String>}
+
+law page_fields_digits:
+  {W.fields(W.fields.write(["12:3", "a", "", "4:x:"])) == ["12:3", "a", "", "4:x:"] : List<&2, String>}

@@ -61,6 +61,13 @@ type Attr is Data:
   # This key, as runtime.js writes keys (`Enter`, `S-Enter`, `C-s`), stopped
   # and told; other keys go on as usual.
   OnKey{+key: String, +tag: String}
+  # On an HRaw only, inside its ready-made HTML: this HTML put at the end of
+  # the element with this id (what a page's script used to add to HTML it did
+  # not make: a question's answers under it in a message).
+  Graft{+id: String, +html: String}
+  # On an HRaw only, inside its ready-made HTML: these classes (separated by
+  # spaces) added to the element with this id, besides its own.
+  Mark{+id: String, +cls: String}
 
 type Html is Data:
   HText{+s: String}
@@ -98,9 +105,130 @@ type Effect is Data:
   StoreSet{+key: String, +value: String}
   StoreGet{+tag: String, +key: String}
   StoreDel{+key: String}
+  # The browser itself ("The browser", below). A Measure, a Confirm and the
+  # answers they give are done at once, before the browser draws again and
+  # while an event that began them is still being dispatched, so an app can
+  # read the page, decide, and act within one event: keep the view still as
+  # the page changes, stop an event's default, open a tab a tap asked for.
+  # Reading the page: Input{tag, fields}, the queries' answers (`fields`).
+  Measure{+tag: String, +qs: List<&2, Query>}
+  # Each time event happens at src: Input{tag, fields}, the queries' answers
+  # as it happens (QEvent, QTarget, QFiles, QData read the event). passive:
+  # it may not stop the event's default; capture: before the target's own
+  # handlers; frame: at most one a display frame, read as the frame begins
+  # (then the event's own queries answer nothing). A second Listen with a
+  # tag replaces the first.
+  Listen{+tag: String, +src: Src, +event: String, +passive: Bool, +capture: Bool, +frame: Bool, +qs: List<&2, Query>}
+  Unlisten{+tag: String}
+  # The elements sel matches (again after each redraw, if they changed):
+  # Input{tag, fields} as one changes size (WResize), or comes within the
+  # margin of the view port (WNear).
+  Observe{+tag: String, +watch: Watch, +sel: String, +qs: List<&2, Query>}
+  # Input{tag, ""} as the next display frame begins (one, however many asked).
+  Frame{+tag: String}
+  # While the event that began this input is dispatched: its default stopped;
+  # its propagation stopped; a field of it set ("dataTransfer.dropEffect").
+  Prevent{}
+  NoBubble{}
+  EventSet{+path: String, +value: String}
+  # The view port: scrolled to y (smoothly or at once), by dy, or to show the
+  # first element sel matches (block: "nearest", "start", ...).
+  ScrollTo{+y: F32, +smooth: Bool}
+  ScrollBy{+dy: F32}
+  ScrollInto{+sel: String, +block: String}
+  # What the view leaves alone (Once, or not in the view): a CSS property on
+  # the page's root ("--kb"); a class on, or off, every element sel matches;
+  # a class taken off and put on again (its animation plays again); a style;
+  # a property ("value", "hidden", "textContent"; "true" and "false" for a
+  # flag); the caret just after the text before (in a box); a click.
+  SetVar{+name: String, +value: String}
+  SetClass{+sel: String, +cls: String, +on: Bool}
+  Replay{+sel: String, +cls: String}
+  SetStyle{+sel: String, +name: String, +value: String}
+  SetProp{+sel: String, +name: String, +value: String}
+  Caret{+sel: String, +before: String}
+  Click{+sel: String}
+  # A new tab (a browser opens one only within a tap's or a key's event); the
+  # page loaded again; a question with OK and Cancel: Input{tag, "yes" or "no"}.
+  Open{+url: String}
+  Reload{}
+  Confirm{+tag: String, +text: String}
+  # Files (from QFiles): posted as they are (Input{tag, fields: status, body};
+  # status 0: nothing came back, the body then says why); read as an image
+  # (Input{tag, fields: 1, width, height}, or 0 if it cannot be); drawn again
+  # w x h on bg as kind ("image/jpeg") at quality (Input{tag, fields: 1, the new file, its
+  # size}, or 0); forgotten.
+  Upload{+tag: String, +url: String, +file: U32}
+  Decode{+tag: String, +file: U32}
+  Redraw{+tag: String, +file: U32, +w: U32, +h: U32, +kind: String, +quality: F32, +bg: String}
+  Forget{+file: U32}
+  # What fails in runtime.js (an input dropped, a redraw, an effect) as
+  # Input{tag, what}; if that input fails too, the text in the first element
+  # sel matches, shown.
+  Fails{+tag: String, +sel: String}
+
+# What runtime.js reads of the page for a Measure, a Listen or an Observe.
+# Each answers a fixed number of fields (`fields`, below), all of them even
+# when nothing is found, but QBoxes and QFiles, which answer a count first;
+# the rd.* readers take them in order. Lengths are CSS pixels, against the
+# view port (an element's top is 0 at the top of what shows).
+type Query is Data:
+  # the window: its scroll, height and width, the page's whole height, the
+  # visual viewport's top and height (0 0 where there is none), and where
+  # fixed things end (the layout viewport's bottom): rd.win
+  QWin{}
+  # the first element sel matches: found, top, bottom, height, width, hidden
+  # (its `hidden` property): rd.box
+  QBox{+sel: String}
+  # every element sel matches, in order: how many, then each one's id, top
+  # and bottom: rd.boxes
+  QBoxes{+sel: String}
+  # a property of the first element sel matches ("value", "scrollHeight",
+  # "textContent"): found, it: rd.prop
+  QProp{+sel: String, +name: String}
+  # a CSS property's computed value on the page's root ("--end-room"): rd.str
+  QStyle{+name: String}
+  # the element with the focus: its tag, its type, its id, whether its text
+  # is editable in place: rd.focus
+  QFocus{}
+  # in a Listen, a field of the event by its path ("key", "altKey",
+  # "touches.0.clientY", "dataTransfer.types"; a flag as 1 or 0, a list as
+  # its items with spaces): rd.str
+  QEvent{+path: String}
+  # in a Listen, the nearest of the event's target and those around it that
+  # sel matches: found, its attribute attr ("": its id), then the target's
+  # own tag and id: rd.target
+  QTarget{+sel: String, +attr: String}
+  # in a Listen, the files the event carries (a file input's, a paste's, a
+  # drop's), kept by runtime.js until Forget: how many, then each one's
+  # handle, name, type and size: rd.files
+  QFiles{}
+  # in a Listen, the event's data of a type (a paste's or a drop's
+  # "text/plain"): rd.str
+  QData{+kind: String}
+  # an instant (an ISO date; "": now) in the browser's own zone and words:
+  # found, its day (two instants on one day give one), its hour and minute,
+  # its month and day, all of it: rd.local
+  QLocal{+iso: String}
+  # the page's address: its origin, path, query and fragment: rd.place
+  QPlace{}
+
+# Where a Listen listens.
+type Src is Data:
+  SWin{}
+  SDoc{}
+  # the visual viewport (what shows of the page: a keyboard shrinks it)
+  SView{}
+
+type Watch is Data:
+  WResize{}
+  # a margin as CSS gives one ("1200px 0px 0px 0px")
+  WNear{+margin: String}
 
 type Out is Data:
   Out{+view: Html, +effects: List<&2, Effect>}
+  # The view as it was (app.keep's Keep): runtime.js draws nothing.
+  Same{+effects: List<&2, Effect>}
 
 # An app from its fold and its view: the view is a function of the state alone,
 # so what a page shows depends only on the inputs so far.
@@ -113,6 +241,35 @@ def app.step(~S: Data, ~update: S -> Input -> S & List<&2, Effect>, ~view: S -> 
 
 def app(~S: Data, ~update: S -> Input -> S & List<&2, Effect>, ~view: S -> Html, +s: S) -> F.Run<S, Input, Out>:
   F.Run{s, t => i => app.step(~S, ~update, ~view, t, i)}
+
+# What a step of app.keep does besides its state: its effects, and whether
+# what the page shows may have changed (Draw), or not (Keep: the view of the
+# new state is the view of the old one, as for an input that only moves the
+# view port or reads the page). A Keep costs no view and no diff.
+type Next is Data:
+  Draw{+effects: List<&2, Effect>}
+  Keep{+effects: List<&2, Effect>}
+
+def app.keep.out(~S: Data, ~view: S -> Html, s: S & Next) -> S & Out:
+  (+t, n) = s
+  match n:
+    case Draw{fx}:
+      (t, Out{view(t), fx})
+    case Keep{fx}:
+      (t, Same{fx})
+
+def app.keep.step(~S: Data, ~update: S -> Input -> S & Next, ~view: S -> Html, s: S, i: Input) -> S & Out:
+  app.keep.out(~S, ~view, update(s, i))
+
+# What the page shows after an output: a new view, or the one it showed.
+# LAWS.bend (page_keep): when a Keep's view is the old one's, the page
+# shows the new state's view, as app's does.
+def shown(+was: Html, o: Out) -> Html:
+  match o:
+    case Out{v, fx}:
+      v
+    case Same{fx}:
+      was
 
 # Building views
 # --------------
@@ -185,6 +342,10 @@ def attr.kind(a: Attr) -> U32:
       3
     case OnKey{n, v}:
       4
+    case Graft{n, v}:
+      5
+    case Mark{n, v}:
+      6
 
 def attr.fst(a: Attr) -> String:
   match a:
@@ -197,6 +358,10 @@ def attr.fst(a: Attr) -> String:
     case OnStop{n, v}:
       n
     case OnKey{n, v}:
+      n
+    case Graft{n, v}:
+      n
+    case Mark{n, v}:
       n
 
 def attr.snd(a: Attr) -> String:
@@ -211,22 +376,30 @@ def attr.snd(a: Attr) -> String:
       v
     case OnKey{n, v}:
       v
+    case Graft{n, v}:
+      v
+    case Mark{n, v}:
+      v
 
-def attr.make.go(k0: Bool, k1: Bool, k2: Bool, k3: Bool, n: String, v: String) -> Attr:
-  match k0 k1 k2 k3:
-    case True{} _ _ _:
+def attr.make.go(k0: Bool, k1: Bool, k2: Bool, k3: Bool, k4: Bool, k5: Bool, n: String, v: String) -> Attr:
+  match k0 k1 k2 k3 k4 k5:
+    case True{} _ _ _ _ _:
       Prop{n, v}
-    case False{} True{} _ _:
+    case False{} True{} _ _ _ _:
       Once{n, v}
-    case False{} False{} True{} _:
+    case False{} False{} True{} _ _ _:
       On{n, v}
-    case False{} False{} False{} True{}:
+    case False{} False{} False{} True{} _ _:
       OnStop{n, v}
-    case False{} False{} False{} False{}:
+    case False{} False{} False{} False{} True{} _:
       OnKey{n, v}
+    case False{} False{} False{} False{} False{} True{}:
+      Graft{n, v}
+    case False{} False{} False{} False{} False{} False{}:
+      Mark{n, v}
 
 def attr.make(+k: U32, n: String, v: String) -> Attr:
-  attr.make.go(U32.is_eq(k, 0), U32.is_eq(k, 1), U32.is_eq(k, 2), U32.is_eq(k, 3), n, v)
+  attr.make.go(U32.is_eq(k, 0), U32.is_eq(k, 1), U32.is_eq(k, 2), U32.is_eq(k, 3), U32.is_eq(k, 4), U32.is_eq(k, 5), n, v)
 
 def attr.eq(+a: Attr, +b: Attr) -> Bool:
   U32.is_eq(attr.kind(a), attr.kind(b)) && (str.eq(attr.fst(a), attr.fst(b)) && str.eq(attr.snd(a), attr.snd(b)))
@@ -480,6 +653,10 @@ def render.attr(a: Attr) -> String:
       ""
     case OnKey{k, t}:
       ""
+    case Graft{k, t}:
+      ""
+    case Mark{k, t}:
+      ""
 
 def render.attrs(as: List<&2, Attr>) -> String:
   match as:
@@ -508,3 +685,337 @@ def render.list(hs: List<&2, Html>) -> String:
 
 def render(h: Html) -> String:
   render.list([h])
+
+# The browser
+# -----------
+
+# Listens, as the browser's own words go: an event at a place, its default
+# left to it (passive) or not, before the target's handlers (capture), at
+# most one a display frame (frame).
+def listen(tag: String, src: Src, event: String, qs: List<&2, Query>) -> Effect:
+  Listen{tag, src, event, False{}, False{}, False{}, qs}
+
+def listen.passive(tag: String, src: Src, event: String, qs: List<&2, Query>) -> Effect:
+  Listen{tag, src, event, True{}, False{}, False{}, qs}
+
+def listen.capture(tag: String, src: Src, event: String, qs: List<&2, Query>) -> Effect:
+  Listen{tag, src, event, False{}, True{}, False{}, qs}
+
+def listen.frame(tag: String, src: Src, event: String, qs: List<&2, Query>) -> Effect:
+  Listen{tag, src, event, True{}, False{}, True{}, qs}
+
+# Reading answers
+# ---------------
+
+# s reversed onto acc (a loop).
+def rev(s: String, acc: String) -> String:
+  match s:
+    case SNil{}:
+      acc
+    case SCon{h, t}:
+      rev(t, SCon{h, acc})
+
+# How far fields has read: a length (len, n its digits so far), or a field
+# (n of its characters left, the field so far reversed in cur); the fields
+# read, the last first.
+type Fields is Data:
+  Fields{+len: Bool, +n: Nat, +cur: String, +acc: List<&2, String>}
+
+# After character c: a colon ends a length (a field of 0 characters ends
+# there too), a digit adds to it; in a field, its last character ends it.
+def fields.next(len: Bool, colon: Bool, one: Bool, zero: Bool, +n: Nat, +c: U32, cur: String, acc: List<&2, String>) -> Fields:
+  match len colon one zero:
+    case True{} True{} _ True{}:
+      Fields{True{}, 0n, "", "" <> acc}
+    case True{} True{} _ False{}:
+      Fields{False{}, n, "", acc}
+    case True{} False{} _ _:
+      Fields{True{}, Nat.add(Nat.mul(n, 10n), U32.to_nat(U32.sub(c, 48))), cur, acc}
+    case False{} _ True{} _:
+      Fields{True{}, 0n, "", rev(SCon{Chr{c}, cur}, "") <> acc}
+    case False{} _ False{} _:
+      Fields{False{}, Nat.sub(n, 1n), SCon{Chr{c}, cur}, acc}
+
+# A loop: an answer is as long as the page asks (every item's place).
+def fields.go(s: String, st: Fields) -> List<&2, String>:
+  match s st:
+    case SNil{} Fields{l, n, cur, acc}:
+      List.reverse(&2, String, acc)
+    case SCon{Chr{+c}, t} Fields{+l, +n, cur, acc}:
+      fields.go(t, fields.next(l, U32.is_eq(c, 58), Nat.is_eq(n, 1n), Nat.is_eq(n, 0n), n, c, cur, acc))
+
+# The fields of an answer: each is its length in characters, ":", then that
+# many characters (runtime.js's `field`), so any text crosses as it is.
+def fields(s: String) -> List<&2, String>:
+  fields.go(s, Fields{True{}, 0n, "", []})
+
+# An answer written as runtime.js writes one (for tests and servers).
+def field(+s: String) -> String:
+  Nat.show(String.length(s)) ++ ":" ++ s
+
+def fields.write(xs: List<&2, String>) -> String:
+  match xs:
+    case Nil{}:
+      ""
+    case Con{+x, t}:
+      field(x) ++ fields.write(t)
+
+def num(+s: String) -> F32:
+  Maybe.default(&2, F32, F32.read(s), 0.0)
+
+def flag(+s: String) -> Bool:
+  String.eq(s, "1")
+
+def u32.of(+s: String) -> U32:
+  Maybe.default(&2, U32, U32.read(s), 0)
+
+# Readers: each takes its query's fields off the front of the rest (what
+# is missing reads as nothing: 0, "", not found).
+def rd.str(fs: List<&2, String>) -> String & List<&2, String>:
+  match fs:
+    case Nil{}:
+      ("", [])
+    case Con{h, t}:
+      (h, t)
+
+def rd.num(fs: List<&2, String>) -> F32 & List<&2, String>:
+  match fs:
+    case Nil{}:
+      (0.0, [])
+    case Con{+h, t}:
+      (num(h), t)
+
+def rd.flag(fs: List<&2, String>) -> Bool & List<&2, String>:
+  match fs:
+    case Nil{}:
+      (False{}, [])
+    case Con{+h, t}:
+      (flag(h), t)
+
+def rd.u32(fs: List<&2, String>) -> U32 & List<&2, String>:
+  match fs:
+    case Nil{}:
+      (0, [])
+    case Con{+h, t}:
+      (u32.of(h), t)
+
+type Win is Data:
+  Win{+y: F32, +h: F32, +w: F32, +page: F32, +vtop: F32, +vh: F32, +fixed: F32}
+
+def rd.win(fs: List<&2, String>) -> Win & List<&2, String>:
+  match fs:
+    case Con{+y, Con{+h, Con{+w, Con{+p, Con{+vt, Con{+vh, Con{+fx, r}}}}}}}:
+      (Win{num(y), num(h), num(w), num(p), num(vt), num(vh), num(fx)}, r)
+    case r:
+      (Win{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, [])
+
+type Box is Data:
+  Box{+found: Bool, +top: F32, +bottom: F32, +height: F32, +width: F32, +hidden: Bool}
+
+def rd.box(fs: List<&2, String>) -> Box & List<&2, String>:
+  match fs:
+    case Con{+f, Con{+t, Con{+b, Con{+h, Con{+w, Con{+hd, r}}}}}}:
+      (Box{flag(f), num(t), num(b), num(h), num(w), flag(hd)}, r)
+    case r:
+      (Box{False{}, 0.0, 0.0, 0.0, 0.0, False{}}, [])
+
+# An element QBoxes found: its id, top and bottom.
+type At is Data:
+  At{+id: String, +top: F32, +bottom: F32}
+
+def rd.ats(n: Nat, fs: List<&2, String>, acc: List<&2, At>) -> List<&2, At> & List<&2, String>:
+  match n fs:
+    case 0n r:
+      (List.reverse(&2, At, acc), r)
+    case 1n+p Con{i, Con{+t, Con{+b, r}}}:
+      rd.ats(p, r, At{i, num(t), num(b)} <> acc)
+    case 1n+p r:
+      (List.reverse(&2, At, acc), [])
+
+def rd.boxes(fs: List<&2, String>) -> List<&2, At> & List<&2, String>:
+  match fs:
+    case Nil{}:
+      ([], [])
+    case Con{+n, r}:
+      rd.ats(U32.to_nat(u32.of(n)), r, [])
+
+def rd.prop.of(found: Bool, v: String) -> Maybe<&2, String>:
+  match found:
+    case True{}:
+      Some{v}
+    case False{}:
+      None{}
+
+def rd.prop(fs: List<&2, String>) -> Maybe<&2, String> & List<&2, String>:
+  match fs:
+    case Con{+f, Con{v, r}}:
+      (rd.prop.of(flag(f), v), r)
+    case r:
+      (None{}, [])
+
+type Focused is Data:
+  Focused{+tag: String, +kind: String, +id: String, +editable: Bool}
+
+def rd.focus(fs: List<&2, String>) -> Focused & List<&2, String>:
+  match fs:
+    case Con{t, Con{k, Con{i, Con{+e, r}}}}:
+      (Focused{t, k, i, flag(e)}, r)
+    case r:
+      (Focused{"", "", "", False{}}, [])
+
+type Target is Data:
+  Target{+found: Bool, +attr: String, +tag: String, +id: String}
+
+def rd.target(fs: List<&2, String>) -> Target & List<&2, String>:
+  match fs:
+    case Con{+f, Con{a, Con{t, Con{i, r}}}}:
+      (Target{flag(f), a, t, i}, r)
+    case r:
+      (Target{False{}, "", "", ""}, [])
+
+# A file an event carried: runtime.js keeps it under its handle.
+type Picked is Data:
+  Picked{+handle: U32, +name: String, +kind: String, +size: U32}
+
+def rd.pickeds(n: Nat, fs: List<&2, String>, acc: List<&2, Picked>) -> List<&2, Picked> & List<&2, String>:
+  match n fs:
+    case 0n r:
+      (List.reverse(&2, Picked, acc), r)
+    case 1n+p Con{+h, Con{nm, Con{k, Con{+s, r}}}}:
+      rd.pickeds(p, r, Picked{u32.of(h), nm, k, u32.of(s)} <> acc)
+    case 1n+p r:
+      (List.reverse(&2, Picked, acc), [])
+
+def rd.files(fs: List<&2, String>) -> List<&2, Picked> & List<&2, String>:
+  match fs:
+    case Nil{}:
+      ([], [])
+    case Con{+n, r}:
+      rd.pickeds(U32.to_nat(u32.of(n)), r, [])
+
+type Local is Data:
+  Local{+found: Bool, +day: String, +time: String, +date: String, +full: String}
+
+def rd.local(fs: List<&2, String>) -> Local & List<&2, String>:
+  match fs:
+    case Con{+f, Con{d, Con{t, Con{m, Con{a, r}}}}}:
+      (Local{flag(f), d, t, m, a}, r)
+    case r:
+      (Local{False{}, "", "", "", ""}, [])
+
+type Place is Data:
+  Place{+origin: String, +path: String, +query: String, +hash: String}
+
+def rd.place(fs: List<&2, String>) -> Place & List<&2, String>:
+  match fs:
+    case Con{o, Con{p, Con{q, Con{h, r}}}}:
+      (Place{o, p, q, h}, r)
+    case r:
+      (Place{"", "", "", ""}, [])
+
+# An answer, read against the queries that asked it: each query's answer,
+# in order, as data to match on.
+type Got is Data:
+  AWin{+win: Win}
+  ABox{+box: Box}
+  ABoxes{+ats: List<&2, At>}
+  AProp{+v: Maybe<&2, String>}
+  # QStyle's, QEvent's, QData's
+  AStr{+s: String}
+  AFocus{+focus: Focused}
+  ATarget{+target: Target}
+  AFiles{+files: List<&2, Picked>}
+  ALocal{+local: Local}
+  APlace{+place: Place}
+
+def got.win(p: Win & List<&2, String>) -> Got & List<&2, String>:
+  (w, r) = p
+  (AWin{w}, r)
+
+def got.box(p: Box & List<&2, String>) -> Got & List<&2, String>:
+  (b, r) = p
+  (ABox{b}, r)
+
+def got.boxes(p: List<&2, At> & List<&2, String>) -> Got & List<&2, String>:
+  (b, r) = p
+  (ABoxes{b}, r)
+
+def got.prop(p: Maybe<&2, String> & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (AProp{v}, r)
+
+def got.str(p: String & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (AStr{v}, r)
+
+def got.focus(p: Focused & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (AFocus{v}, r)
+
+def got.target(p: Target & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (ATarget{v}, r)
+
+def got.files(p: List<&2, Picked> & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (AFiles{v}, r)
+
+def got.local(p: Local & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (ALocal{v}, r)
+
+def got.place(p: Place & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (APlace{v}, r)
+
+def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
+  match q:
+    case QWin{}:
+      got.win(rd.win(fs))
+    case QBox{s}:
+      got.box(rd.box(fs))
+    case QBoxes{s}:
+      got.boxes(rd.boxes(fs))
+    case QProp{s, n}:
+      got.prop(rd.prop(fs))
+    case QStyle{n}:
+      got.str(rd.str(fs))
+    case QFocus{}:
+      got.focus(rd.focus(fs))
+    case QEvent{p}:
+      got.str(rd.str(fs))
+    case QTarget{s, a}:
+      got.target(rd.target(fs))
+    case QFiles{}:
+      got.files(rd.files(fs))
+    case QData{k}:
+      got.str(rd.str(fs))
+    case QLocal{d}:
+      got.local(rd.local(fs))
+    case QPlace{}:
+      got.place(rd.place(fs))
+
+# What is left to read, and the answers read (the last first).
+type Reading is Data:
+  Reading{+fs: List<&2, String>, +acc: List<&2, Got>}
+
+def got.push(p: Got & List<&2, String>, acc: List<&2, Got>) -> Reading:
+  (g, r) = p
+  Reading{r, g <> acc}
+
+def got.step(q: Query, st: Reading) -> Reading:
+  match st:
+    case Reading{fs, acc}:
+      got.push(got.one(q, fs), acc)
+
+def answers.go(qs: List<&2, Query>, st: Reading) -> List<&2, Got>:
+  match qs st:
+    case Nil{} Reading{fs, acc}:
+      List.reverse(&2, Got, acc)
+    case Con{q, t} r:
+      answers.go(t, got.step(q, r))
+
+# The answers to qs that the fields of v give (v: what a Measure, a Listen
+# or an Observe of qs sent back).
+def answers(qs: List<&2, Query>, v: String) -> List<&2, Got>:
+  answers.go(qs, Reading{fields(v), []})

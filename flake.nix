@@ -82,6 +82,10 @@
           bendtt = bendttFor pkgs;
           todo = pageFor pkgs "todo" "examples/todo";
           probe = pageFor pkgs "probe" "probe";
+          # the browser layer's page (probe/browser.sh drives it in WebKit)
+          browser = inSource pkgs "browser" ''
+            bend probe/browser.html -o $out
+          '';
         }
       );
 
@@ -94,7 +98,7 @@
           '';
           # every module and example checks
           modules = inSource pkgs "modules" ''
-            for f in Frp.bend Dyn.bend Ops.bend Web.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend examples/todo/App.bend; do
+            for f in Frp.bend Dyn.bend Ops.bend Web.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend examples/todo/App.bend; do
               echo "== $f"
               bend $f --check-only 2>&1 | tee log
               grep -q 'ALL PROOFS CHECK' log
@@ -136,7 +140,7 @@
             bash probe/mutants.sh > $out 2>&1 || { cat $out; exit 1; }
             cat $out
           '';
-          inherit (self.packages.${system}) todo probe;
+          inherit (self.packages.${system}) todo probe browser;
         }
       );
 

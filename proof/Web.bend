@@ -182,6 +182,10 @@ def attr_parts(a):
       {==}
     case W.OnKey{n, v}:
       {==}
+    case W.Graft{n, v}:
+      {==}
+    case W.Mark{n, v}:
+      {==}
 
 law attr_eq_sound:
   for +a: W.Attr

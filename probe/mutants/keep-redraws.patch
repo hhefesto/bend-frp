@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-11-28 11:16:43.440281593 -0600
++++ b/Web.bend	2026-11-28 11:16:43.448246467 -0600
+@@ -256,7 +256,7 @@
+     case Draw{fx}:
+       (t, Out{view(t), fx})
+     case Keep{fx}:
+-      (t, Same{fx})
++      (t, Out{view(t), fx})
+ 
+ def app.keep.step(~S: Data, ~update: S -> Input -> S & Next, ~view: S -> Html, s: S, i: Input) -> S & Out:
+   app.keep.out(~S, ~view, update(s, i))

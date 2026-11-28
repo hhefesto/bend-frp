@@ -936,3 +936,24 @@ def Laws.page_diff_self(a):
 
 def Laws.page_escape_safe(s):
   Pw.escape_safe(s)
+
+# Steps that keep the view
+# ------------------------
+
+def Laws.page_keep_draw(S, view, t, fx):
+  {==}
+
+def Laws.page_keep_keep(S, view, t, fx):
+  {==}
+
+def Laws.page_keep_shown(S, view, s, t, fx, h):
+  Equal.sym(W.Html, view(t), view(s), h)
+
+def Laws.page_draw_shown(was, v, fx):
+  {==}
+
+def Laws.page_fields_empty():
+  {==}
+
+def Laws.page_fields_digits():
+  {==}

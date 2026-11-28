@@ -2,7 +2,9 @@
 // step(state, input). This file turns the page's events and the effects'
 // answers into timed inputs, one at a time, calls step, and does to the DOM
 // what Web.bend's diff of the last view and the new one says. It holds no
-// state of the app's.
+// state of the app's, and decides nothing an app could: it is the browser's
+// calls, each as an effect or a query does it, and the app (in Bend) says
+// which to make.
 //
 // Values cross as Bend's JS target has them: a constructor is
 // {$: "Name", field: value}, a String is a JS string, a pair {fst, snd}.
@@ -26,12 +28,53 @@ const carried = (e) => {
   return "";
 };
 
+// An answer's fields, as Web.bend's `fields` reads them: each one's length
+// in characters, ":", the characters.
+const F = (x) => {
+  const s = String(x);
+  return [...s].length + ":" + s;
+};
+const N = (x) => F(Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
+const q1 = (sel) => {
+  try {
+    return document.querySelector(sel);
+  } catch (_) {
+    return null;
+  }
+};
+const qa = (sel) => {
+  try {
+    return [...document.querySelectorAll(sel)];
+  } catch (_) {
+    return [];
+  }
+};
+// a field of an event by its path ("touches.0.clientY"), as text
+const at = (o, path) => {
+  for (const k of path.split(".")) {
+    if (o == null) return undefined;
+    o = o[k];
+  }
+  return o;
+};
+const text = (v) =>
+  v == null ? "" : typeof v === "boolean" ? (v ? "1" : "0") : typeof v === "string" ? v
+    : typeof v === "object" && typeof v[Symbol.iterator] === "function" ? [...v].join(" ") : String(v);
+let timeFmt = null, dayFmt = null;
+try {
+  timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  dayFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+} catch (_) {}
+
 export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   let state = App.init();
   let view = null;
   let node = null;
+  // inputs waiting, each with the DOM event that began it (or null)
   const queue = [];
   let busy = false;
+  // the event of the input being stepped, while it is dispatched
+  let cur = null;
 
   // Open sockets by tag; the tags told of the page's address.
   const sockets = {};
@@ -51,6 +94,101 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     last = W.stamp(last, s >>> 0, Math.min(ms, 999), sub >>> 0);
     return last;
   };
+  const input = (tag, value) => ({ $: "Input", at: stamp(), tag, value });
+  // an answer, stepped before anything else happens (within the same event)
+  const answer = (tag, value) => queue.push({ input: input(tag, value), ev: cur });
+
+  // Files the page was given, by handle, until Forget; images read of them.
+  const files = new Map(), images = new Map();
+  let fileN = 0;
+  const keep = (f) => {
+    files.set(++fileN, f);
+    return fileN;
+  };
+  const filed = (fs) => F(fs.length) + fs.map((f) => F(keep(f)) + F(f.name ?? "") + F(f.type ?? "") + F(f.size ?? 0)).join("");
+  const filesOf = (ev) => {
+    const t = ev?.target;
+    if (t && t.tagName === "INPUT" && t.files) return [...t.files];
+    const d = ev?.clipboardData || ev?.dataTransfer;
+    if (!d) return [];
+    const out = [...(d.files || [])];
+    if (!out.length && d.items) {
+      for (const it of d.items) if (it.kind === "file") { const f = it.getAsFile(); if (f) out.push(f); }
+    }
+    return out;
+  };
+
+  // Where fixed things end: a fixed box from top to bottom, measured.
+  let probe = null;
+  const fixedBottom = () => {
+    if (!probe || !probe.isConnected) {
+      probe = document.createElement("div");
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText = "position:fixed;left:0;top:0;bottom:0;width:0;visibility:hidden;pointer-events:none";
+      document.documentElement.appendChild(probe);
+    }
+    return probe.getBoundingClientRect().bottom;
+  };
+
+  // A query's fields (Web.bend's Query says what each answers).
+  const ask1 = (q, ev) => {
+    switch (q.$) {
+      case "QWin": {
+        const v = globalThis.visualViewport, vv = v && v.height > 0;
+        const page = (document.scrollingElement || document.documentElement).scrollHeight;
+        return N(scrollY) + N(innerHeight) + N(innerWidth) + N(page) + N(vv ? v.offsetTop : 0) + N(vv ? v.height : 0) + N(fixedBottom());
+      }
+      case "QBox": {
+        const e = q1(q.sel);
+        if (!e) return F(0) + N(0) + N(0) + N(0) + N(0) + F(0);
+        const r = e.getBoundingClientRect();
+        return F(1) + N(r.top) + N(r.bottom) + N(r.height) + N(r.width) + F(e.hidden ? 1 : 0);
+      }
+      case "QBoxes": {
+        const es = qa(q.sel);
+        return F(es.length) + es.map((e) => { const r = e.getBoundingClientRect(); return F(e.id) + N(r.top) + N(r.bottom); }).join("");
+      }
+      case "QProp": {
+        const e = q1(q.sel);
+        return e ? F(1) + F(text(e[q.name])) : F(0) + F("");
+      }
+      case "QStyle":
+        return F(getComputedStyle(document.documentElement).getPropertyValue(q.name));
+      case "QFocus": {
+        const a = document.activeElement;
+        return F(a?.tagName ?? "") + F(a?.type ?? "") + F(a?.id ?? "") + F(a?.isContentEditable ? 1 : 0);
+      }
+      case "QEvent":
+        return F(ev ? text(at(ev, q.path)) : "");
+      case "QTarget": {
+        const t = ev?.target, e = t?.closest ? t.closest(q.sel) : null;
+        return F(e ? 1 : 0) + F(e ? (q.attr ? e.getAttribute(q.attr) ?? "" : e.id) : "") + F(t?.tagName ?? "") + F(t?.id ?? "");
+      }
+      case "QFiles":
+        return filed(filesOf(ev));
+      case "QData": {
+        const d = ev?.clipboardData || ev?.dataTransfer;
+        let s = "";
+        try {
+          s = d ? d.getData(q.kind) : "";
+        } catch (_) {}
+        return F(s);
+      }
+      case "QLocal": {
+        const d = q.iso ? new Date(q.iso) : new Date();
+        if (!timeFmt || isNaN(d)) return F(0) + F("") + F("") + F("") + F("");
+        return F(1) + F(d.toDateString()) + F(timeFmt.format(d)) + F(dayFmt.format(d)) + F(d.toLocaleString());
+      }
+      case "QPlace":
+        return F(location.origin) + F(location.pathname) + F(location.search) + F(location.hash);
+    }
+    return "";
+  };
+  const ask = (qs, ev) => {
+    let s = "";
+    each(qs, (q) => (s += ask1(q, ev)));
+    return s;
+  };
 
   // A failure is told (host.error, and the console) and the page goes on. An
   // input whose step throws (a stack too small for it, as an iPhone's
@@ -60,13 +198,37 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   // done, so it is built again whole from the new view (the text in its
   // boxes kept, by id). An effect that throws is skipped. Before, a throw
   // ended the step half way, and on an iPhone every step threw (11-23: no tap
-  // did anything, nothing sent, until a reload).
+  // did anything, nothing sent, until a reload). With Fails, the app is told
+  // (an input); if telling it fails too, the text goes where Fails said.
+  let failTag = null, failSel = "";
   const fail = (what, tag, e) => {
-    const text = what + " (" + tag + "): " + ((e && e.message) || String(e));
+    const t = what + " (" + tag + "): " + ((e && e.message) || String(e));
     try {
-      console.error("bend-frp: " + text, e);
-      host.error?.(text);
+      console.error("bend-frp: " + t, e);
+      host.error?.(t);
     } catch (_) {}
+    if (failTag === null) return;
+    if (tag !== failTag) {
+      queue.push({ input: input(failTag, t), ev: null });
+      return;
+    }
+    const el = q1(failSel);
+    if (el) {
+      el.textContent = t;
+      for (let x = el; x && x !== document.body; x = x.parentElement) x.hidden = false;
+    }
+  };
+
+  // What watches elements (Observe), bound again to the nodes a redraw made.
+  const watches = new Map();
+  const rewatch = () => {
+    for (const w of watches.values()) {
+      const els = qa(w.sel);
+      if (els.length === w.els.length && els.every((e, i) => e === w.els[i])) continue;
+      w.obs.disconnect();
+      els.forEach((e) => w.obs.observe(e));
+      w.els = els;
+    }
   };
 
   const rebuild = (v) => {
@@ -103,34 +265,45 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     return true;
   };
 
-  const fire = (tag, value) => {
-    queue.push({ $: "Input", at: stamp(), tag, value });
+  const fire = (tag, value, ev = null) => {
+    queue.push({ input: input(tag, value), ev });
     if (busy) return;
     busy = true;
     try {
       while (queue.length) {
-        const input = queue.shift();
+        const { input: i, ev: e } = queue.shift();
+        cur = e;
+        host.input?.(i.tag, i.value);
         let r;
         try {
-          r = App.step(state, input);
-        } catch (e) {
-          fail("an input was dropped", input.tag, e);
+          r = App.step(state, i);
+        } catch (x) {
+          fail("an input was dropped", i.tag, x);
           continue;
         }
         state = r.fst;
-        if (draw(r.snd.view, input.tag)) view = r.snd.view;
+        if (r.snd.$ !== "Same" && draw(r.snd.view, i.tag)) {
+          view = r.snd.view;
+          if (watches.size) rewatch();
+        }
         each(r.snd.effects, (fx) => {
           try {
             perform(fx);
-          } catch (e) {
-            fail("an effect failed", fx.tag ?? fx.$, e);
+          } catch (x) {
+            fail("an effect failed", fx.tag ?? fx.$, x);
           }
         });
       }
     } finally {
       busy = false;
+      cur = null;
     }
   };
+
+  // Listens (Listen), by tag; frames asked for (Frame).
+  const listens = new Map();
+  const frames = new Set();
+  const srcOf = (s) => (s.$ === "SWin" ? globalThis : s.$ === "SDoc" ? document : globalThis.visualViewport);
 
   const perform = (fx) => {
     if (fx.$ === "Http") {
@@ -139,8 +312,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         opts.body = fx.body;
         opts.headers = { "Content-Type": "application/json" };
       }
-      fetch(fx.url, opts).then(
-        async (a) => fire(a.ok ? fx.tag : fx.tag + ":failed", await a.text()),
+      // (a body that cannot be read, as when the page goes, is a failure
+      // told, not a promise left to fail)
+      fetch(fx.url, opts).then((a) => a.text().then((t) => [a.ok, t])).then(
+        ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
     } else if (fx.$ === "After") {
@@ -149,7 +324,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       document.getElementById(fx.id)?.focus();
     } else if (fx.$ === "Host") {
       const a = host[fx.name]?.(fx.arg, (v) => fire(fx.tag, String(v)));
-      if (typeof a === "string") queue.push({ $: "Input", at: stamp(), tag: fx.tag, value: a });
+      if (typeof a === "string") answer(fx.tag, a);
     } else if (fx.$ === "WsOpen") {
       const ws = new WebSocket(fx.url);
       sockets[fx.tag] = ws;
@@ -165,17 +340,142 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       sockets[fx.tag]?.close();
     } else if (fx.$ === "Route") {
       routes.push(fx.tag);
-      queue.push({ $: "Input", at: stamp(), tag: fx.tag, value: here() });
+      answer(fx.tag, here());
     } else if (fx.$ === "Navigate") {
       history.pushState(null, "", fx.url);
       routed();
     } else if (fx.$ === "StoreSet") {
       localStorage.setItem(fx.key, fx.value);
     } else if (fx.$ === "StoreGet") {
-      queue.push({ $: "Input", at: stamp(), tag: fx.tag, value: localStorage.getItem(fx.key) ?? "" });
+      answer(fx.tag, localStorage.getItem(fx.key) ?? "");
     } else if (fx.$ === "StoreDel") {
       localStorage.removeItem(fx.key);
+    } else if (fx.$ === "Measure") {
+      answer(fx.tag, ask(fx.qs, cur));
+    } else if (fx.$ === "Listen") {
+      unlisten(fx.tag);
+      const src = srcOf(fx.src);
+      if (!src) return;
+      const l = { src, event: fx.event, capture: fx.capture, pending: false };
+      l.fn = fx.frame
+        ? () => {
+          if (l.pending) return;
+          l.pending = true;
+          requestAnimationFrame(() => {
+            l.pending = false;
+            fire(fx.tag, ask(fx.qs, null));
+          });
+        }
+        : (e) => fire(fx.tag, ask(fx.qs, e), e);
+      src.addEventListener(fx.event, l.fn, { passive: fx.passive, capture: fx.capture });
+      listens.set(fx.tag, l);
+    } else if (fx.$ === "Unlisten") {
+      unlisten(fx.tag);
+    } else if (fx.$ === "Observe") {
+      watches.get(fx.tag)?.obs.disconnect();
+      const told = () => fire(fx.tag, ask(fx.qs, null));
+      const obs = fx.watch.$ === "WResize"
+        ? new ResizeObserver(told)
+        : new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) told(); }, { rootMargin: fx.watch.margin });
+      watches.set(fx.tag, { sel: fx.sel, obs, els: [] });
+      rewatch();
+    } else if (fx.$ === "Frame") {
+      if (frames.has(fx.tag)) return;
+      frames.add(fx.tag);
+      requestAnimationFrame(() => {
+        frames.delete(fx.tag);
+        fire(fx.tag, "");
+      });
+    } else if (fx.$ === "Prevent") {
+      cur?.preventDefault?.();
+    } else if (fx.$ === "NoBubble") {
+      cur?.stopPropagation?.();
+    } else if (fx.$ === "EventSet") {
+      const ks = fx.path.split("."), o = cur && at(cur, ks.slice(0, -1).join("."));
+      if (o) o[ks[ks.length - 1]] = fx.value;
+    } else if (fx.$ === "ScrollTo") {
+      if (fx.smooth) scrollTo({ top: fx.y, behavior: "smooth" });
+      else scrollTo(0, fx.y);
+    } else if (fx.$ === "ScrollBy") {
+      scrollBy(0, fx.dy);
+    } else if (fx.$ === "ScrollInto") {
+      q1(fx.sel)?.scrollIntoView({ block: fx.block });
+    } else if (fx.$ === "SetVar") {
+      document.documentElement.style.setProperty(fx.name, fx.value);
+    } else if (fx.$ === "SetClass") {
+      for (const e of qa(fx.sel)) e.classList.toggle(fx.cls, fx.on);
+    } else if (fx.$ === "Replay") {
+      for (const e of qa(fx.sel)) {
+        e.classList.remove(fx.cls);
+        void e.offsetWidth;
+        e.classList.add(fx.cls);
+      }
+    } else if (fx.$ === "SetStyle") {
+      for (const e of qa(fx.sel)) e.style.setProperty(fx.name, fx.value);
+    } else if (fx.$ === "SetProp") {
+      const e = q1(fx.sel);
+      if (!e) return;
+      const was = e[fx.name];
+      e[fx.name] = typeof was === "boolean" ? fx.value === "true" : typeof was === "number" ? Number(fx.value) : fx.value;
+    } else if (fx.$ === "Caret") {
+      const n = fx.before.length;
+      try {
+        q1(fx.sel)?.setSelectionRange(n, n);
+      } catch (_) {}
+    } else if (fx.$ === "Click") {
+      q1(fx.sel)?.click();
+    } else if (fx.$ === "Open") {
+      try {
+        open(fx.url, "_blank");
+      } catch (_) {}
+    } else if (fx.$ === "Reload") {
+      location.reload();
+    } else if (fx.$ === "Confirm") {
+      answer(fx.tag, confirm(fx.text) ? "yes" : "no");
+    } else if (fx.$ === "Upload") {
+      const f = files.get(fx.file);
+      if (!f) return answer(fx.tag, F(0) + F("no such file"));
+      fetch(fx.url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: f })
+        .then((a) => a.text().then((t) => F(a.status) + F(t)))
+        .then((v) => fire(fx.tag, v), (e) => fire(fx.tag, F(0) + F(String(e))));
+    } else if (fx.$ === "Decode") {
+      const f = files.get(fx.file);
+      if (!f) return answer(fx.tag, F(0) + F(0) + F(0));
+      const u = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(u);
+        images.set(fx.file, img);
+        fire(fx.tag, F(1) + F(img.naturalWidth) + F(img.naturalHeight));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(u);
+        fire(fx.tag, F(0) + F(0) + F(0));
+      };
+      img.src = u;
+    } else if (fx.$ === "Redraw") {
+      const img = images.get(fx.file);
+      if (!img) return answer(fx.tag, F(0) + F(0) + F(0));
+      const c = document.createElement("canvas");
+      c.width = fx.w;
+      c.height = fx.h;
+      const g = c.getContext("2d");
+      g.fillStyle = fx.bg;
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => fire(fx.tag, b ? F(1) + F(keep(b)) + F(b.size) : F(0) + F(0) + F(0)), fx.kind, fx.quality);
+    } else if (fx.$ === "Forget") {
+      files.delete(fx.file);
+      images.delete(fx.file);
+    } else if (fx.$ === "Fails") {
+      failTag = fx.tag;
+      failSel = fx.sel;
     }
+  };
+  const unlisten = (tag) => {
+    const l = listens.get(tag);
+    if (!l) return;
+    l.src.removeEventListener(l.event, l.fn, { capture: l.capture });
+    listens.delete(tag);
   };
 
   // The handlers of an element live on it; one listener per event type reads
@@ -193,7 +493,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
           const h = on[a.event];
           if (!h) return;
           if (h.stop) e.preventDefault();
-          fire(h.tag, carried(e));
+          fire(h.tag, carried(e), e);
         });
       }
       on[a.event] = { tag: a.tag, stop: a.$ === "OnStop" };
@@ -204,7 +504,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const tag = dom.__keys[keyOf(e)];
         if (tag === undefined) return;
         e.preventDefault();
-        fire(tag, "");
+        fire(tag, "", e);
       });
     }
     dom.__keys = keys;
@@ -215,9 +515,11 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   // under them, and a view that says the same thing leaves those alone.
   const setAttrs = (dom, attrs) => {
     const want = new Map();
+    const grafts = [];
     each(attrs, (a) => {
       if (a.$ === "Prop") want.set(a.name, a.value);
       if (a.$ === "Once" && !dom.__attrs) dom.setAttribute(a.name, a.value);
+      if (a.$ === "Graft" || a.$ === "Mark") grafts.push(a);
     });
     const had = dom.__attrs ?? new Map();
     for (const name of had.keys()) {
@@ -235,15 +537,61 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       }
     }
     dom.__attrs = want;
+    const key = grafts.map((a) => a.$ + "\u0001" + a.id + "\u0001" + (a.html ?? a.cls)).join("\u0002");
+    const changed = key !== (dom.__gkey ?? "");
+    dom.__graft = grafts;
+    dom.__gkey = key;
     listen(dom, attrs);
+    return changed;
+  };
+
+  // Grafts (Graft, Mark) into an HRaw's ready-made HTML, by the element they
+  // go into: the classes added that are wanted no more taken off, the new
+  // ones put on; HTML put in taken out when it changed, the new put in. (Its
+  // own HTML set again, the elements are new: all of it goes in again.)
+  const graft = (dom) => {
+    const old = dom.__grafted ?? new Map(), now = new Map();
+    for (const a of dom.__graft ?? []) {
+      const g = now.get(a.id) ?? { cls: new Set(), html: [] };
+      if (a.$ === "Mark") a.cls.split(/\s+/).forEach((c) => c && g.cls.add(c));
+      else g.html.push(a.html);
+      now.set(a.id, g);
+    }
+    for (const [id, o] of old) {
+      if (now.has(id) && o.el === dom.querySelector("#" + CSS.escape(id))) continue;
+      o.nodes.forEach((n) => n.remove());
+      o.added.forEach((c) => o.el.classList.remove(c));
+    }
+    const done = new Map();
+    for (const [id, g] of now) {
+      const el = dom.querySelector("#" + CSS.escape(id));
+      if (!el) continue;
+      const o = old.get(id)?.el === el ? old.get(id) : { added: new Set(), nodes: [], html: null };
+      for (const c of o.added) if (!g.cls.has(c)) el.classList.remove(c);
+      const added = new Set([...o.added].filter((c) => g.cls.has(c)));
+      for (const c of g.cls) if (!el.classList.contains(c)) { el.classList.add(c); added.add(c); }
+      const html = g.html.join("");
+      let nodes = o.nodes;
+      if (html !== o.html) {
+        nodes.forEach((n) => n.remove());
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        nodes = [...t.content.childNodes];
+        el.append(...nodes);
+      }
+      done.set(id, { el, added, nodes, html });
+    }
+    dom.__grafted = done;
   };
 
   const create = (v) => {
     if (v.$ === "HText") return document.createTextNode(v.s);
     const dom = document.createElement(v.tag);
     setAttrs(dom, v.attrs);
-    if (v.$ === "HRaw") dom.innerHTML = v.html;
-    else each(v.kids, (k) => dom.appendChild(create(k)));
+    if (v.$ === "HRaw") {
+      dom.innerHTML = v.html;
+      if (dom.__graft.length) graft(dom);
+    } else each(v.kids, (k) => dom.appendChild(create(k)));
     return dom;
   };
 
@@ -260,9 +608,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       dom.nodeValue = e.s;
       return dom;
     }
-    if (e.attrs.$ === "Some") setAttrs(dom, e.attrs.value);
+    const regraft = e.attrs.$ === "Some" && setAttrs(dom, e.attrs.value);
     if (e.$ === "ERaw") {
       if (e.html.$ === "Some") dom.innerHTML = e.html.value;
+      if (regraft || (e.html.$ === "Some" && dom.__graft?.length)) graft(dom);
       return dom;
     }
     const doms = [...dom.childNodes];
@@ -276,5 +625,6 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   };
 
   fire("start", "");
-  return { fire };
+  // files given from elsewhere (a test, a share), as a QFiles answer
+  return { fire, files: (tag, fs) => fire(tag, filed([...fs])) };
 }

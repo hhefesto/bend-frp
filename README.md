@@ -217,7 +217,11 @@ ALL PROOFS CHECK when every law holds; `--verdict` rechecks with BendTT's kernel
   and `gate`, `take`, `drop`, `select` and `fan` keep time order;
 - the page's diff (`Web.bend`): applying `diff(a, b)` to `a` gives `b`, and
   applying `diff.kids` of two lists of children to the first gives the second;
-  `diff(a, a)` is `EKeep`; escaped text has no `<`, `>` or `"`.
+  `diff(a, a)` is `EKeep`; escaped text has no `<`, `>` or `"`;
+- steps that keep the view (`app.keep`): a Draw's output is `app`'s, a Keep's
+  is `Same`, and the page shows the new state's view after a Keep whose view
+  is the old one's; the answers the runtime writes read back as they were
+  (fields of no characters, of colons and digits).
 
 The laws are tested by breaking the library on purpose, one mistake at a time
 (`probe/mutants.sh`): a `map` that drops occurrences or shifts their times, a
@@ -238,8 +242,9 @@ the rest, a `take` that skips, a `select` that ignores the key, a `delay`
 that does not wait, a `debounce` that keeps every occurrence, a
 `throttle` that lets all through; a page diff that misses a text's change or an
 element's new attributes, keeps old children that should go, or calls a
-changed element kept, and an escape that lets `<` through. Each one makes
-`PROOF.bend` fail.
+changed element kept, an escape that lets `<` through; an answer reader
+that drops a field of no characters or misreads a length's digits, a Keep
+that draws, and a graft taken for a mark. Each one makes `PROOF.bend` fail.
 
 `PROOF.bend` fills each law from lemmas in `proof/`: `Logic.bend` (absurdity,
 clashes of constructors, the cases of a `Bool`), `Order.bend` (the order of
@@ -259,8 +264,10 @@ and `probe/Switch.bend` run against their meanings, Time's arithmetic run
 against worked values (`probe/Time.bend`), `zip` and `join` against their
 meanings (`probe/Dyn.bend`), `Ops.bend`'s combinators against worked values
 (`probe/Ops.bend`), a view rendered to HTML and addresses split
-(`probe/Page.bend`), the mutants, and the probe and todo
+(`probe/Page.bend`), the mutants, and the probe, browser and todo
 pages bundled (`nix build .#todo` is the todo page's web directory).
+`probe/browser.sh` (by hand: it needs a browser, WebKit from nixpkgs) runs
+the browser layer's page in headless WebKit.
 
 ## How it runs in Bend
 
@@ -313,18 +320,105 @@ runs a window:
   built again whole from the new view (the text in its inputs kept;
   `host.rebuilt` then); an effect that throws is skipped. (Before, a throw
   ended the step half way: the state moved on, the DOM did not, the effects
-  were lost, and every later step threw again.)
+  were lost, and every later step threw again.) `host.input(tag, value)`, if
+  there is one, sees every input as it is stepped (a test's trace).
 - Effects (as reflex-dom's): `Http` requests, `After` timers, `Focus`, `Host`
   (the page's own functions); WebSockets (`WsOpen`, `WsSend`, `WsClose`: an
   input when one opens, one for each message, one when it closes); the page's
   address (`Route`: an input now and at each change, back and forward
   included; `Navigate`: go to an address in the history; `W.path` splits an
   address into the segments to route on); the browser's storage (`StoreSet`,
-  `StoreGet`, `StoreDel`, on `localStorage`).
+  `StoreGet`, `StoreDel`, on `localStorage`); and the browser itself (the
+  next section).
 - Server-side rendering: `W.render(view)` is the view as HTML, for a server to
   send before the script runs: text and attribute values escaped (`LAWS.bend`
   proves escaped text has no `<`, `>` or `"`, `page_escape_safe`), properties
   as attributes, handlers left to the script.
+
+## The browser layer
+
+Until 11-28 a page whose behaviour depends on the browser itself needed a
+script of its own beside its Bend (mugen-app's chat had `mugen.js`, 1131
+lines). bend-frp gave an app events in and DOM edits out, and effects that
+were calls with strings; what it lacked, and that script did:
+
+1. **reading the page**: where elements are and how big (to keep the view
+   still as the chat grows above it, to follow its end, to tell which
+   message is under the bar), the scroll, the visual viewport (an iPhone's
+   keyboard), the focus, computed CSS;
+2. **deciding inside an event**: stopping a key's or a paste's default only
+   for some, opening a tab (a browser opens one only within a tap);
+3. **acting before the next paint**: scrolling back by as much as the chat
+   moved, before the user sees it move;
+4. **the window's own events and observers**: scroll, resize, the visual
+   viewport, touches, the wheel, keys and clicks anywhere, paste, drag and
+   drop, images loading, errors and failed promises; sizes changing, an
+   element coming near the view;
+5. **files**: from a picker, a paste or a drop; read as images and drawn
+   again smaller (a phone's photo as a JPEG a model takes); posted as they
+   are;
+6. **the browser's zone and words** for times ("today"-aware);
+7. **HTML inside ready-made HTML** (a question's answers to tap, in a
+   message the server rendered);
+8. **what the view leaves alone**: a class on the page's root, a CSS
+   property, a box's text or caret, a click, an animation played again;
+9. **steps that cost nothing**: a scroll redrew the whole view (13 ms with
+   142 messages, at every frame).
+
+All of it is in Bend now, as data, and `runtime.js` is the shim that
+makes the browser's calls each one names (`Web.bend`'s Query and Effect
+types say what each does):
+
+- `Measure{tag, queries}`: the page read (`QWin`, `QBox`, `QBoxes`,
+  `QProp`, `QStyle`, `QFocus`, `QLocal`, `QPlace`), answered at once, as
+  an input, before the browser draws again. `W.answers(queries, value)`
+  reads the answer back as data (`AWin{W.Win{y, h, ...}}`, `ABox{...}`,
+  ...), so an app matches on it; any text crosses as it was (`fields`:
+  each field its length, `:`, its characters).
+- `Listen{tag, src, event, passive, capture, frame, queries}` (`W.listen`,
+  `listen.passive`, `listen.capture`, `listen.frame`): an event at the
+  window, the document or the visual viewport, with the queries answered as
+  it happens, and four that read the event (`QEvent{path}`,
+  `QTarget{sel, attr}`, `QFiles`, `QData{kind}`); `frame` coalesces a burst
+  (a scroll) to one input a display frame. `Observe{tag, WResize | WNear,
+  sel, queries}`: ResizeObserver and IntersectionObserver, bound again to
+  the nodes a redraw makes. `Frame{tag}`: the next display frame.
+- Inside the event: an input that an event began, and the inputs its
+  measures answer, are stepped while the browser still dispatches it, so
+  `Prevent`, `NoBubble`, `EventSet` (a drop's `dropEffect`) and `Open` (a
+  tab) act on it.
+- The view port and what the view leaves alone: `ScrollTo`, `ScrollBy`,
+  `ScrollInto`, `SetVar`, `SetClass`, `Replay`, `SetStyle`, `SetProp`,
+  `Caret`, `Click`, `Reload`, `Confirm`.
+- Files: `QFiles` gives handles; `Decode` (an image's size), `Redraw` (w x h
+  on a colour, as a kind, at a quality: a new handle and its size),
+  `Upload` (posted as they are: the status and the body), `Forget`.
+  `mount(...).files(tag, files)` gives files from elsewhere (a test).
+- HTML inside ready-made HTML: two attributes of an `HRaw`, `Graft{id,
+  html}` (put at the end of the element with that id) and `Mark{id, cls}`
+  (classes added to it). They are attributes, so the diff and its proofs
+  hold them as they hold any other (`attr_parts` has two more cases); the
+  runtime takes the old ones out (their nodes, the classes they added)
+  and puts the new ones in when they change, or when the HTML does.
+- Steps that keep the view: `W.app.keep.step` takes an update that answers
+  `Draw{effects}` or `Keep{effects}`; a Keep's output is `Same{effects}`,
+  and the runtime makes no view and no diff. `LAWS.bend`: a Draw is
+  `app`'s step, a Keep is `Same`, and the page then shows the new state's
+  view whenever that view is the old one's, which is what an app says by a
+  Keep (`page_keep_draw`, `page_keep_keep`, `page_keep_shown`,
+  `page_draw_shown`). An app's first step should Draw.
+- Failures: `Fails{tag, sel}` has the runtime's failures told to the app
+  as an input; if that input fails too (a page whose every step throws),
+  the text goes into `sel`, shown.
+
+`probe/Browser.bend` (`probe/browser.html`) is a page of these, and
+`probe/browser.sh` drives it in headless WebKit: a measure read back with
+any text (colons, digits, emoji, a newline), a key stopped by a decision
+made in Bend while it is dispatched, a Keep that draws nothing, a graft put
+in and taken out, files given to the page, and a step that overflows the
+stack told to the app (`fails: []`). mugen-app's chat is the large one:
+its browser tests (`web/test/`, iPhone and desk) gave the same reports on
+its Bend page as on the mugen.js one.
 
 ## Phones
 

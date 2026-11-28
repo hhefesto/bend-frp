@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-11-28 11:16:43.440281593 -0600
++++ b/Web.bend	2026-11-28 11:16:43.441246392 -0600
+@@ -730,7 +730,7 @@
+     case True{} True{} _ False{}:
+       Fields{False{}, n, "", acc}
+     case True{} False{} _ _:
+-      Fields{True{}, Nat.add(Nat.mul(n, 10n), U32.to_nat(U32.sub(c, 48))), cur, acc}
++      Fields{True{}, Nat.add(Nat.mul(n, 10n), U32.to_nat(U32.sub(c, 47))), cur, acc}
+     case False{} _ True{} _:
+       Fields{True{}, 0n, "", rev(SCon{Chr{c}, cur}, "") <> acc}
+     case False{} _ False{} _:
