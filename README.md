@@ -390,6 +390,14 @@ types say what each does):
 - The view port and what the view leaves alone: `ScrollTo`, `ScrollBy`,
   `ScrollInto`, `SetVar`, `SetClass`, `Replay`, `SetStyle`, `SetProp`,
   `Caret`, `Click`, `Reload`, `Confirm`.
+- The page's scroller: the window, or the element marked
+  `data-scroll-root` while its CSS lets it scroll (`overflow-y: auto` or
+  `scroll`). Then `QWin`'s scroll and page height are the element's,
+  `ScrollTo` and `ScrollBy` move it, a `Listen` to the window's `scroll`
+  hears it, and `WNear`'s margin is around it. A page whose fixed bars
+  must hold still over an iPhone's keyboard scrolls in such an element:
+  with the keyboard up iOS pans what shows as the window scrolls, and the
+  fixed bars move with the window (mugen-app's chat, 11-29).
 - Files: `QFiles` gives handles; `Decode` (an image's size), `Redraw` (w x h
   on a colour, as a kind, at a quality: a new handle and its size),
   `Upload` (posted as they are: the status and the body), `Forget`.

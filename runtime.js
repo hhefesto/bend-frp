@@ -130,13 +130,31 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     return probe.getBoundingClientRect().bottom;
   };
 
+  // The page's scroller: the window, or the element marked data-scroll-root
+  // when its CSS lets it scroll (overflow-y auto or scroll). The window's
+  // scroll, as QWin reads it, ScrollTo and ScrollBy move it, a Listen to
+  // the window's scroll hears it and WNear's margin extends it, is then the
+  // element's. (On an iPhone with the keyboard up, a page whose window
+  // scrolls has iOS pan what shows within the window, and its fixed bars
+  // move with the window until the page puts them back a frame late:
+  // mugen-app, 11-28: "the textbox area and the section with the textbox
+  // area in general flickers". A scroller that fills the window scrolls
+  // with nothing of the window moving.)
+  const scroller = () => {
+    const e = q1("[data-scroll-root]");
+    if (!e) return null;
+    const o = getComputedStyle(e).overflowY;
+    return o === "auto" || o === "scroll" ? e : null;
+  };
+  const scrolled = (e) => e === document || e?.hasAttribute?.("data-scroll-root");
+
   // A query's fields (Web.bend's Query says what each answers).
   const ask1 = (q, ev) => {
     switch (q.$) {
       case "QWin": {
-        const v = globalThis.visualViewport, vv = v && v.height > 0;
-        const page = (document.scrollingElement || document.documentElement).scrollHeight;
-        return N(scrollY) + N(innerHeight) + N(innerWidth) + N(page) + N(vv ? v.offsetTop : 0) + N(vv ? v.height : 0) + N(fixedBottom());
+        const v = globalThis.visualViewport, vv = v && v.height > 0, s = scroller();
+        const page = s ? s.scrollHeight : (document.scrollingElement || document.documentElement).scrollHeight;
+        return N(s ? s.scrollTop : scrollY) + N(innerHeight) + N(innerWidth) + N(page) + N(vv ? v.offsetTop : 0) + N(vv ? v.height : 0) + N(fixedBottom());
       }
       case "QBox": {
         const e = q1(q.sel);
@@ -224,8 +242,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   const rewatch = () => {
     for (const w of watches.values()) {
       const els = qa(w.sel);
-      if (els.length === w.els.length && els.every((e, i) => e === w.els[i])) continue;
+      const moved = w.near && w.root !== scroller();
+      if (!moved && els.length === w.els.length && els.every((e, i) => e === w.els[i])) continue;
       w.obs.disconnect();
+      if (moved) w.obs = w.make();
       els.forEach((e) => w.obs.observe(e));
       w.els = els;
     }
@@ -354,10 +374,14 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       answer(fx.tag, ask(fx.qs, cur));
     } else if (fx.$ === "Listen") {
       unlisten(fx.tag);
-      const src = srcOf(fx.src);
+      let src = srcOf(fx.src);
       if (!src) return;
-      const l = { src, event: fx.event, capture: fx.capture, pending: false };
-      l.fn = fx.frame
+      // the window's scroll, or the scroller's (scroller): a scroll does not
+      // bubble, so the document hears both as it captures
+      const win = fx.src.$ === "SWin" && fx.event === "scroll";
+      if (win) src = document;
+      const l = { src, event: fx.event, capture: fx.capture || win, pending: false };
+      const fn = fx.frame
         ? () => {
           if (l.pending) return;
           l.pending = true;
@@ -367,17 +391,22 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
           });
         }
         : (e) => fire(fx.tag, ask(fx.qs, e), e);
-      src.addEventListener(fx.event, l.fn, { passive: fx.passive, capture: fx.capture });
+      l.fn = win ? (e) => { if (scrolled(e.target)) fn(e); } : fn;
+      src.addEventListener(fx.event, l.fn, { passive: fx.passive, capture: l.capture });
       listens.set(fx.tag, l);
     } else if (fx.$ === "Unlisten") {
       unlisten(fx.tag);
     } else if (fx.$ === "Observe") {
       watches.get(fx.tag)?.obs.disconnect();
       const told = () => fire(fx.tag, ask(fx.qs, null));
-      const obs = fx.watch.$ === "WResize"
+      const w = { sel: fx.sel, els: [], near: fx.watch.$ === "WNear", root: null };
+      // (WNear's margin is the scroller's, or the window's: an element in a
+      // scroller is clipped to it before the window's margin counts)
+      w.make = () => fx.watch.$ === "WResize"
         ? new ResizeObserver(told)
-        : new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) told(); }, { rootMargin: fx.watch.margin });
-      watches.set(fx.tag, { sel: fx.sel, obs, els: [] });
+        : new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) told(); }, { root: (w.root = scroller()), rootMargin: fx.watch.margin });
+      w.obs = w.make();
+      watches.set(fx.tag, w);
       rewatch();
     } else if (fx.$ === "Frame") {
       if (frames.has(fx.tag)) return;
@@ -394,10 +423,11 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       const ks = fx.path.split("."), o = cur && at(cur, ks.slice(0, -1).join("."));
       if (o) o[ks[ks.length - 1]] = fx.value;
     } else if (fx.$ === "ScrollTo") {
-      if (fx.smooth) scrollTo({ top: fx.y, behavior: "smooth" });
-      else scrollTo(0, fx.y);
+      const s = scroller() ?? globalThis;
+      if (fx.smooth) s.scrollTo({ top: fx.y, behavior: "smooth" });
+      else s.scrollTo(0, fx.y);
     } else if (fx.$ === "ScrollBy") {
-      scrollBy(0, fx.dy);
+      (scroller() ?? globalThis).scrollBy(0, fx.dy);
     } else if (fx.$ === "ScrollInto") {
       q1(fx.sel)?.scrollIntoView({ block: fx.block });
     } else if (fx.$ === "SetVar") {
