@@ -452,3 +452,18 @@ its Bend page as on the mugen.js one.
 JavaScript file (1.7 KB for `probe/page.html`), no server needed. Capacitor
 takes that directory as its `webDir` and wraps it as an app: iOS from a Mac
 with Xcode, Android with Gradle (Linux works).
+
+## From the Bend hub
+
+Published as `hhefesto-frp@1.0.0.0` (`0x742d8d8e8102488529781baa37a6888e`, public and permanent, MIT), the package
+`nix build .#hub` makes (`checks.hub` checks it alone, under --verdict):
+
+```python
+import hhefesto-frp@1.0.0.0/Web.bend as M
+```
+
+Every module is in it at the path it has here (`hub/Package.bend`, its
+entry, imports them all). runtime.js is JavaScript and so not on the hub: take it from here. Fetched from the hub into an empty
+`BEND_LIB`, it checks and runs under Bend 2.0.39 and 2.0.40 (2026-12-09).
+To publish a new version, in a writable copy of `nix build .#hub`:
+`bend Package.bend --publish hhefesto-frp@VERSION` (after `bend login`).
