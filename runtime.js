@@ -352,7 +352,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       );
     } else if (fx.$ === "After") {
       setTimeout(() => fire(fx.tag, ""), fx.ms);
-    } else if (fx.$ === "Focus") {
+    } else if (fx.$ === "FocusId") {
       document.getElementById(fx.id)?.focus();
     } else if (fx.$ === "Host") {
       const a = host[fx.name]?.(fx.arg, (v) => fire(fx.tag, String(v)));

@@ -31,8 +31,21 @@
           ./runtime.js
           ./probe
           ./examples
+          ./hub
+          ./LICENSE
         ];
       };
+      # the package for the Bend hub, as `bend Package.bend --publish
+      # hhefesto-frp@VERSION` takes it: hub/Package.bend (it imports every
+      # module) beside the library, its laws and proofs, and the LICENSE
+      hubFor =
+        pkgs:
+        pkgs.runCommand "bend-frp-hub" { } ''
+          mkdir -p $out/proof
+          cp ${src}/hub/Package.bend ${src}/LICENSE $out/
+          cp ${src}/{Frp,Dyn,Ops,Web,LAWS,PROPOSED,PROOF}.bend $out/
+          cp ${src}/proof/*.bend $out/proof/
+        '';
       # Lean v4.34.0, the release `bend --verdict` builds its kernel with
       leanFor = pkgs: pkgs.callPackage ./nix/lean4.nix { };
       # BendTT, the kernel `bend --verdict` checks a book with: the
@@ -81,6 +94,7 @@
           bend = bendFor pkgs;
           lean4 = leanFor pkgs;
           bendtt = bendttFor pkgs;
+          hub = hubFor pkgs;
           todo = pageFor pkgs "todo" "examples/todo";
           probe = pageFor pkgs "probe" "probe";
           # the browser layer's page (probe/browser.sh drives it in WebKit)
@@ -141,6 +155,21 @@
           mutants = inSource pkgs "mutants" ''
             bash probe/mutants.sh > $out 2>&1 || { cat $out; exit 1; }
             cat $out
+          '';
+          # the hub's package checks as it will be published, alone (an
+          # empty BEND_LIB): its entry and all it imports, the proofs among
+          # them, under --verdict; and it holds those files and no others
+          hub = pkgs.runCommand "bend-frp-hub-check" { nativeBuildInputs = [ (bendFor pkgs) ]; } ''
+            export HOME=$TMPDIR BEND_LIB=$TMPDIR/lib
+            mkdir $BEND_LIB
+            cp -r ${hubFor pkgs} w
+            chmod -R u+w w
+            cd w
+            bend Package.bend --verdict 2>&1 | tee ../log
+            grep -qx 'ALL PROOFS CHECK' ../log
+            find . -type f | sort | tee ../files
+            test "$(wc -l < ../files)" = 15
+            cp ../log $out
           '';
           inherit (self.packages.${system}) todo probe browser;
         }

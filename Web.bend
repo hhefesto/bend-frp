@@ -93,7 +93,10 @@ type Effect is Data:
   Fetch{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +body: String}
   # An Input with this tag after ms milliseconds.
   After{+tag: String, +ms: U32}
-  Focus{+id: String}
+  # The keyboard's focus to the element with this id. (Not Focus: Bend
+  # 2.0.40's Base has a constructor of that name, its window-focus event,
+  # and a constructor's name is the whole program's.)
+  FocusId{+id: String}
   # A function of the page's own (window.bendFrp[name]), with a string; its
   # answer, if it returns a string, comes back as Input{tag, it}.
   Host{+tag: String, +name: String, +arg: String}

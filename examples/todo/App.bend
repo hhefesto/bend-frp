@@ -70,7 +70,7 @@ def apply(s: S, m: Msg) -> S & List<&2, W.Effect>:
     case S{c, d, xs, n} MDraft{v}:
       (S{c, v, xs, n}, [])
     case S{c, +d, xs, n} MAdd{}:
-      (S{c, "", added(d, xs, String.eq(d, "")), n}, [W.Focus{"draft"}])
+      (S{c, "", added(d, xs, String.eq(d, "")), n}, [W.FocusId{"draft"}])
     case S{c, d, xs, n} MDrop{x}:
       (S{c, d, without(xs, x), n}, [])
     case S{c, d, xs, n} MAsked{}:

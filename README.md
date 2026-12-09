@@ -336,7 +336,9 @@ runs a window:
   its status, as fields that `W.reply` reads: `W.Reply{status, body}`, status
   0 when no answer came (the network, the page going). A page that needs a
   request's headers or a 4xx's body needs no script of its own for it.
-- Effects (as reflex-dom's): `Http` and `Fetch` requests, `After` timers, `Focus`, `Host`
+- Effects (as reflex-dom's): `Http` and `Fetch` requests, `After` timers,
+  `FocusId` (the focus to an element; `Focus` before Bend 2.0.40's Base took
+  that name), `Host`
   (the page's own functions); WebSockets (`WsOpen`, `WsSend`, `WsClose`: an
   input when one opens, one for each message, one when it closes); the page's
   address (`Route`: an input now and at each change, back and forward
