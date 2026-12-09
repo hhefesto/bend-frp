@@ -1,5 +1,5 @@
-# The proofs of LAWS.bend. Nothing here is trusted: `bend PROOF.bend` checks
-# every def.
+# The proofs of LAWS.bend and PROPOSED.bend. Nothing here is trusted: `bend
+# PROOF.bend` checks every def.
 
 import Base
 import ./Frp.bend as F
@@ -7,6 +7,7 @@ import ./Dyn.bend as D
 import ./Ops.bend as Op
 import ./Web.bend as W
 import ./LAWS.bend as Laws
+import ./PROPOSED.bend as Proposed
 import ./proof/Logic.bend as L
 import ./proof/Order.bend as O
 import ./proof/Events.bend as Ev
@@ -956,4 +957,20 @@ def Laws.page_fields_empty():
   {==}
 
 def Laws.page_fields_digits():
+  {==}
+
+# A Fetch's answer read back, as its values compute
+def Proposed.page_reply_read():
+  {==}
+
+def Proposed.page_reply_empty():
+  {==}
+
+def Proposed.page_reply_none():
+  {==}
+
+def Proposed.page_reply_ok():
+  {==}
+
+def Proposed.page_reply_not_ok():
   {==}

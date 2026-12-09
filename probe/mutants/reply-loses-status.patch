@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-12-08 20:36:56.025256606 -0600
++++ b/Web.bend	2026-12-08 20:36:56.027479574 -0600
+@@ -785,7 +785,7 @@
+ def reply.of(fs: List<&2, String>) -> Reply:
+   match fs:
+     case Con{+s, Con{b, Nil{}}}:
+-      Reply{u32.of(s), b}
++      Reply{0, b}
+     case x:
+       Reply{0, ""}
+ 

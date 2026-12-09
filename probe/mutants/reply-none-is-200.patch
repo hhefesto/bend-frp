@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-12-08 20:36:56.047179311 -0600
++++ b/Web.bend	2026-12-08 20:36:56.049479753 -0600
+@@ -787,7 +787,7 @@
+     case Con{+s, Con{b, Nil{}}}:
+       Reply{u32.of(s), b}
+     case x:
+-      Reply{0, ""}
++      Reply{200, ""}
+ 
+ # a Fetch's answer read back (runtime.js writes its status and body as
+ # fields)

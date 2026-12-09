@@ -77,11 +77,20 @@ type Html is Data:
   # An element whose inside is ready-made HTML.
   HRaw{+tag: String, +key: String, +attrs: List<&2, Attr>, +html: String}
 
+# A request's header: its name and value.
+type Header is Data:
+  Header{+name: String, +value: String}
+
 # What the app asks of the world: each answer comes back as an Input.
 type Effect is Data:
   # A request. The answer is Input{tag, the body}; tag ++ ":failed" when it did
   # not arrive or its status was not 2xx.
   Http{+tag: String, +method: String, +url: String, +body: String}
+  # A request with headers of its own (a session's token, a Content-Type: none
+  # is added), answered whatever its status: Input{tag, fields [status,
+  # body]}, which W.reply reads back; status 0 when no answer came (the
+  # network, the page going), the body then the browser's words for why.
+  Fetch{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +body: String}
   # An Input with this tag after ms milliseconds.
   After{+tag: String, +ms: U32}
   Focus{+id: String}
@@ -768,6 +777,28 @@ def flag(+s: String) -> Bool:
 
 def u32.of(+s: String) -> U32:
   Maybe.default(&2, U32, U32.read(s), 0)
+
+# A Fetch's answer: its status (0: none came) and its body.
+type Reply is Data:
+  Reply{+status: U32, +body: String}
+
+def reply.of(fs: List<&2, String>) -> Reply:
+  match fs:
+    case Con{+s, Con{b, Nil{}}}:
+      Reply{u32.of(s), b}
+    case x:
+      Reply{0, ""}
+
+# a Fetch's answer read back (runtime.js writes its status and body as
+# fields)
+def reply(+v: String) -> Reply:
+  reply.of(fields(v))
+
+# whether a status says the request went well (2xx)
+def reply.ok(+r: Reply) -> Bool:
+  match r:
+    case Reply{+st, b}:
+      U32.is_ge(st, 200) && U32.is_lt(st, 300)
 
 # Readers: each takes its query's fields off the front of the rest (what
 # is missing reads as nothing: 0, "", not found).

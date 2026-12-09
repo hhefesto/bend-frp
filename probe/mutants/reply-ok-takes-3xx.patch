@@ -1,0 +1,11 @@
+--- a/Web.bend	2026-12-08 20:36:56.036920016 -0600
++++ b/Web.bend	2026-12-08 20:36:56.038479664 -0600
+@@ -798,7 +798,7 @@
+ def reply.ok(+r: Reply) -> Bool:
+   match r:
+     case Reply{+st, b}:
+-      U32.is_ge(st, 200) && U32.is_lt(st, 300)
++      U32.is_ge(st, 200) && U32.is_lt(st, 400)
+ 
+ # Readers: each takes its query's fields off the front of the rest (what
+ # is missing reads as nothing: 0, "", not found).

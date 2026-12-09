@@ -338,6 +338,18 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
+    } else if (fx.$ === "Fetch") {
+      // the app's own headers, and its answer whatever the status: fields
+      // status and body (Web.bend's reply reads them); 0 when none came
+      const headers = {};
+      each(fx.headers, (h) => (headers[h.name] = h.value));
+      const opts = { method: fx.method, credentials: "same-origin", headers };
+      if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
+      const told = (status, text) => fire(fx.tag, F(status) + F(text));
+      fetch(fx.url, opts).then(
+        (a) => a.text().then((t) => told(a.status, t), (e) => told(0, String(e))),
+        (e) => told(0, String(e)),
+      );
     } else if (fx.$ === "After") {
       setTimeout(() => fire(fx.tag, ""), fx.ms);
     } else if (fx.$ === "Focus") {

@@ -221,7 +221,12 @@ ALL PROOFS CHECK when every law holds; `--verdict` rechecks with BendTT's kernel
 - steps that keep the view (`app.keep`): a Draw's output is `app`'s, a Keep's
   is `Same`, and the page shows the new state's view after a Keep whose view
   is the old one's; the answers the runtime writes read back as they were
-  (fields of no characters, of colons and digits).
+  (fields of no characters, of colons and digits);
+- a `Fetch`'s answer (`PROPOSED.bend`, proved in `PROOF.bend` beside
+  LAWS.bend's): `W.reply` reads back the status and body runtime.js writes,
+  whatever the body holds (colons, digits, a newline, nothing), no answer is
+  status 0, and `W.reply.ok` is a 2xx (200 and 299 are; 199, 300, 404 and 0
+  are not).
 
 The laws are tested by breaking the library on purpose, one mistake at a time
 (`probe/mutants.sh`): a `map` that drops occurrences or shifts their times, a
@@ -244,7 +249,9 @@ that does not wait, a `debounce` that keeps every occurrence, a
 element's new attributes, keeps old children that should go, or calls a
 changed element kept, an escape that lets `<` through; an answer reader
 that drops a field of no characters or misreads a length's digits, a Keep
-that draws, and a graft taken for a mark. Each one makes `PROOF.bend` fail.
+that draws, a graft taken for a mark; a Fetch reader that loses the status,
+takes a 3xx for a 2xx, or calls no answer a 200. Each one makes `PROOF.bend`
+fail.
 
 `PROOF.bend` fills each law from lemmas in `proof/`: `Logic.bend` (absurdity,
 clashes of constructors, the cases of a `Bool`), `Order.bend` (the order of
@@ -322,7 +329,14 @@ runs a window:
   ended the step half way: the state moved on, the DOM did not, the effects
   were lost, and every later step threw again.) `host.input(tag, value)`, if
   there is one, sees every input as it is stepped (a test's trace).
-- Effects (as reflex-dom's): `Http` requests, `After` timers, `Focus`, `Host`
+- Requests: `Http{tag, method, url, body}` (a JSON body; the answer the
+  body, or `tag:failed` when the status is not 2xx), and `Fetch{tag,
+  method, url, headers, body}`, whose headers are the app's own (a session's
+  token, a Content-Type: none is added) and whose answer comes back whatever
+  its status, as fields that `W.reply` reads: `W.Reply{status, body}`, status
+  0 when no answer came (the network, the page going). A page that needs a
+  request's headers or a 4xx's body needs no script of its own for it.
+- Effects (as reflex-dom's): `Http` and `Fetch` requests, `After` timers, `Focus`, `Host`
   (the page's own functions); WebSockets (`WsOpen`, `WsSend`, `WsClose`: an
   input when one opens, one for each message, one when it closes); the page's
   address (`Route`: an input now and at each change, back and forward
@@ -424,7 +438,9 @@ types say what each does):
 any text (colons, digits, emoji, a newline), a key stopped by a decision
 made in Bend while it is dispatched, a Keep that draws nothing, a graft put
 in and taken out, files given to the page, and a step that overflows the
-stack told to the app (`fails: []`). mugen-app's chat is the large one:
+stack told to the app; then `probe/fetch.html` (`probe/Fetch.bend`), a Fetch
+with its own headers and body answered 201 and one answered 404, both read
+back in Bend (`fails: []`). mugen-app's chat is the large one:
 its browser tests (`web/test/`, iPhone and desk) gave the same reports on
 its Bend page as on the mugen.js one.
 

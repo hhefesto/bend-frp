@@ -13,9 +13,26 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
 
-const [core, dist] = process.argv.slice(2);
+const [core, dist, fetchDist] = process.argv.slice(2);
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const server = createServer((q, a) => {
+  // Fetch's page (probe/fetch.html): /echo answers 201 with the request's
+  // token, media type and body; /missing, 404
+  if (q.url === "/echo") {
+    let body = "";
+    q.setEncoding("utf8");
+    q.on("data", (c) => (body += c));
+    q.on("end", () => { a.writeHead(201, { "Content-Type": "text/plain; charset=utf-8" }); a.end(q.headers["x-auth-token"] + "|" + q.headers["content-type"] + "|" + body); });
+    return;
+  }
+  if (q.url === "/missing") { a.writeHead(404, { "Content-Type": "text/plain" }); a.end("nope"); return; }
+  if (q.url.startsWith("/fetch/")) {
+    const g = join(fetchDist, decodeURIComponent(q.url.slice(7).split("?")[0]));
+    if (!existsSync(g)) { a.writeHead(404); a.end(); return; }
+    a.writeHead(200, { "Content-Type": types[extname(g)] || "application/octet-stream" });
+    a.end(readFileSync(g));
+    return;
+  }
   const f = join(dist, decodeURIComponent(q.url.split("?")[0]) === "/" ? "browser.html" : decodeURIComponent(q.url.split("?")[0]));
   if (!existsSync(f)) { a.writeHead(404); a.end(); return; }
   a.writeHead(200, { "Content-Type": types[extname(f)] || "application/octet-stream" });
@@ -77,6 +94,15 @@ try {
   r.failed = await txt("#failed");
   if (!/^an input was dropped \(boom\): /.test(r.failed || "")) fails.push("fails told: " + r.failed);
   want("the page goes on", (await p.click("#quiet"), await txt("#quiets")), "2");
+
+  // Fetch: a request with its own headers and body, its status and body
+  // read back in Bend; then a 404, read back too (Http would say :failed)
+  await p.goto(url.replace("/browser.html", "/fetch/fetch.html"));
+  await p.waitForSelector("#go");
+  await p.click("#go");
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("missing"), null, { timeout: 5000 }).catch(() => {});
+  r.fetched = await txt("#said");
+  want("fetch", r.fetched, 'echo 201 ok t0k|application/json|{"a":"ü😀"};missing 404 not ok nope;');
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {
