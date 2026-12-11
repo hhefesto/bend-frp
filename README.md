@@ -341,7 +341,13 @@ runs a window:
   token (servant-auth's `XSRF-TOKEN` as `X-XSRF-TOKEN`) must be: a server
   may set the cookie afresh with any answer, an image's included, so a value
   read earlier and kept in the state can be stale by the time it is sent.
-- Effects (as reflex-dom's): `Http` and `Fetch` requests, `After` timers,
+  `Form{tag, method, url, headers, fields, part, sel}` sends a form as a
+  browser's form is (multipart/form-data, the type and boundary the
+  browser's): the fields (Headers: a name and its text, or a cookie's),
+  then the file a file input (`sel`) has chosen as the part `part`, under
+  its own name; answered as a Fetch is, or, when no file is chosen, with
+  nothing sent and status 0, body "no file".
+- Effects (as reflex-dom's): `Http`, `Fetch` and `Form` requests, `After` timers,
   `FocusId` (the focus to an element; `Focus` before Bend 2.0.40's Base took
   that name), `Host`
   (the page's own functions); WebSockets (`WsOpen`, `WsSend`, `WsClose`: an
@@ -448,8 +454,10 @@ in and taken out, files given to the page, and a step that overflows the
 stack told to the app; then `probe/fetch.html` (`probe/Fetch.bend`), a Fetch
 with its own headers and body answered 201 and one answered 404, both read
 back in Bend, the first's cookie headers as the cookies were when it went
-(one set again after the page started; one with no cookie, so absent)
-(`fails: []`). mugen-app's chat is the large one:
+(one set again after the page started; one with no cookie, so absent),
+then a Form with two fields (one a cookie's) and the file the probe chose,
+its parts read back by the server, and one with no file chosen, which
+sends nothing (`fails: []`). mugen-app's chat is the large one:
 its browser tests (`web/test/`, iPhone and desk) gave the same reports on
 its Bend page as on the mugen.js one.
 

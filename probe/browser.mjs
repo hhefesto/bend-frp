@@ -26,6 +26,28 @@ const server = createServer((q, a) => {
     q.on("end", () => { a.writeHead(201, { "Content-Type": "text/plain; charset=utf-8" }); a.end(q.headers["x-auth-token"] + "|" + q.headers["content-type"] + "|" + q.headers["x-xsrf"] + "|" + (q.headers["x-none"] ?? "-") + "|" + body); });
     return;
   }
+  // a Form's (/form): 201 with its media type (no boundary), its X-Xsrf
+  // ("-" when absent) and each part, name=text or name(file type)=text
+  if (q.url === "/form") {
+    const chunks = [];
+    q.on("data", (c) => chunks.push(c));
+    q.on("end", () => {
+      const ct = q.headers["content-type"] ?? "";
+      const m = /boundary=(.+)$/.exec(ct);
+      const body = Buffer.concat(chunks).toString("utf8");
+      const parts = m ? body.split("--" + m[1]).slice(1, -1).map((p) => {
+        const [head, ...rest] = p.replace(/^\r\n/, "").split("\r\n\r\n");
+        const text = rest.join("\r\n\r\n").replace(/\r\n$/, "");
+        const name = /name="([^"]*)"/.exec(head)?.[1];
+        const file = /filename="([^"]*)"/.exec(head)?.[1];
+        const type = /Content-Type: (.*)/i.exec(head)?.[1];
+        return file === undefined ? name + "=" + text : name + "(" + file + " " + type + ")=" + text;
+      }) : [];
+      a.writeHead(201, { "Content-Type": "text/plain; charset=utf-8" });
+      a.end(ct.split(";")[0] + "|" + (q.headers["x-xsrf"] ?? "-") + "|" + parts.join(","));
+    });
+    return;
+  }
   if (q.url === "/missing") { a.writeHead(404, { "Content-Type": "text/plain" }); a.end("nope"); return; }
   if (q.url.startsWith("/fetch/")) {
     const g = join(fetchDist, decodeURIComponent(q.url.slice(7).split("?")[0]));
@@ -104,10 +126,14 @@ try {
   await p.goto(url.replace("/browser.html", "/fetch/fetch.html"));
   await p.waitForSelector("#go");
   await p.evaluate(() => { document.cookie = "tok=n3w=1"; });
+  // then a Form: two fields (one the cookie's) and the file chosen here; and
+  // one with no file chosen, which sends nothing
+  await p.setInputFiles("#pick", { name: "a.zip", mimeType: "application/zip", buffer: Buffer.from("PK!") });
   await p.click("#go");
-  await p.waitForFunction(() => document.getElementById("said").textContent.includes("missing"), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("unchosen"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
-  want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;');
+  want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
+    + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

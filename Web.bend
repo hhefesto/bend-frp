@@ -99,6 +99,14 @@ type Effect is Data:
   # body]}, which W.reply reads back; status 0 when no answer came (the
   # network, the page going), the body then the browser's words for why.
   Fetch{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +body: String}
+  # A form sent as a browser's form is (multipart/form-data, its type and
+  # boundary the browser's own, so headers name no Content-Type): the
+  # fields, each a Header (its name and text; a FromCookie's text the
+  # cookie's as it goes), then the file the first element sel matches has
+  # chosen (a file input's first) as the part named part, under the file's
+  # own name. Answered as a Fetch is; when sel has no file chosen nothing
+  # is sent, and the answer is status 0, the body "no file".
+  Form{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +fields: List<&2, Header>, +part: String, +sel: String}
   # An Input with this tag after ms milliseconds.
   After{+tag: String, +ms: U32}
   # The keyboard's focus to the element with this id. (Not Focus: Bend

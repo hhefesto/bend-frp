@@ -349,9 +349,12 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
-    } else if (fx.$ === "Fetch") {
+    } else if (fx.$ === "Fetch" || fx.$ === "Form") {
       // the app's own headers, and its answer whatever the status: fields
-      // status and body (Web.bend's reply reads them); 0 when none came
+      // status and body (Web.bend's reply reads them); 0 when none came.
+      // A Form's body is a FormData (the browser writes its Content-Type):
+      // its fields, then the chosen file under its own name, or nothing
+      // sent when none is chosen
       const headers = {};
       each(fx.headers, (h) => {
         if (h.$ !== "FromCookie") headers[h.name] = h.value;
@@ -361,7 +364,14 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         }
       });
       const opts = { method: fx.method, credentials: "same-origin", headers };
-      if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
+      if (fx.$ === "Form") {
+        const f = q1(fx.sel)?.files?.[0];
+        if (!f) return answer(fx.tag, F(0) + F("no file"));
+        const fd = new FormData();
+        each(fx.fields, (h) => fd.append(h.name, h.$ !== "FromCookie" ? h.value : (cookie(h.cookie) ?? "")));
+        fd.append(fx.part, f, f.name);
+        opts.body = fd;
+      } else if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
       const told = (status, text) => fire(fx.tag, F(status) + F(text));
       fetch(fx.url, opts).then(
         (a) => a.text().then((t) => told(a.status, t), (e) => told(0, String(e))),
