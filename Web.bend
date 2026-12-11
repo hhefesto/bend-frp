@@ -49,7 +49,9 @@ def path(s: String) -> List<&2, String>:
   path.go(s, "", [])
 
 type Attr is Data:
-  # An attribute, or the property of that name for value, checked, disabled.
+  # An attribute, or the property of that name for value, checked, selected
+  # (a flag: "" and "false" are off). disabled is the attribute as given,
+  # taken off for "" and "false".
   Prop{+name: String, +value: String}
   # An attribute set once, as the element is made: the page's own scripts may
   # change it afterwards.

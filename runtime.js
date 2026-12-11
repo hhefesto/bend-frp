@@ -577,7 +577,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       else dom.removeAttribute(name);
     }
     for (const [name, value] of want) {
-      if (name === "checked" || name === "disabled" || name === "selected") {
+      if (name === "disabled") {
+        // the attribute as the view writes it (it drives the property)
+        if (had.get(name) !== value) {
+          if (value !== "" && value !== "false") dom.setAttribute(name, value);
+          else dom.removeAttribute(name);
+        }
+      } else if (name === "checked" || name === "selected") {
         if (had.get(name) !== value) dom[name] = value !== "" && value !== "false";
       } else if (name === "value") {
         if (dom.value !== value) dom.value = value;
