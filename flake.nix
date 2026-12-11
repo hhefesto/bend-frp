@@ -28,6 +28,7 @@
           ./PROOF.bend
           ./proof
           ./Web.bend
+          ./Kit.bend
           ./runtime.js
           ./probe
           ./examples
@@ -114,7 +115,7 @@
           '';
           # every module and example checks
           modules = inSource pkgs "modules" ''
-            for f in Frp.bend Dyn.bend Ops.bend Web.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend examples/todo/App.bend; do
+            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend examples/todo/App.bend; do
               echo "== $f"
               bend $f --check-only 2>&1 | tee log
               grep -q 'ALL PROOFS CHECK' log
@@ -150,6 +151,17 @@
           page = inSource pkgs "page" ''
             bend probe/Page.bend 2>&1 | tee $out
             grep -qxF '["<div class=\"app\">a &lt; b &amp; &quot;c&quot;<input value=\"q&quot;x\" checked><p><b>raw</b></p></div>", "notes|7", "a|b"]' $out
+          '';
+          # Kit.bend's widgets and helpers against worked values
+          # (probe/Kit.bend), natively and as JavaScript on a 256 KB stack
+          # (an iPhone's is small), with a 50000-piece cookie text and list
+          kit = inSource pkgs "kit" ''
+            bend probe/Kit.bend | tee kit.log
+            grep -qx 'PASS: \([0-9]*\) / \1' kit.log
+            bend probe/Kit.bend -o kit.mjs > /dev/null
+            js=$(${pkgs.nodejs}/bin/node --stack-size=256 -e 'import(process.argv[1]).then((m) => console.log(m.default.report(), m.default.long(50000)))' "$PWD/kit.mjs")
+            echo "$js" | tee $out
+            [ "$js" = "$(cat kit.log) long some yes yes" ]
           '';
           # the laws catch each mistake in probe/mutants/: PROOF.bend fails on every one
           mutants = inSource pkgs "mutants" ''

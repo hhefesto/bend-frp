@@ -446,6 +446,40 @@ back in Bend (`fails: []`). mugen-app's chat is the large one:
 its browser tests (`web/test/`, iPhone and desk) gave the same reports on
 its Bend page as on the mugen.js one.
 
+## A widget kit
+
+`Kit.bend` (prefix `kit.`) is what reflex-dom's `el`, `elClass`,
+`elAttr`, `text`, a router's link and an input with its `holdDyn` are to a
+Reflex page: functions that build a view and name its inputs by tags, so
+a page reads like the Reflex one it ports.
+
+```python
+import ../../bend-frp/Kit.bend as K
+
+K.kit.elc("nav", "navbar", [
+  K.kit.link([K.kit.cls("nav-link")], "/wiki", [K.kit.t("Wiki")]),
+  K.kit.input.enter([K.kit.id("q")], "q", K.kit.get(fields, "q"), "search"),
+  K.kit.button([K.kit.cls("btn")], "search", [K.kit.t("Search")])])
+```
+
+- Views: `kit.t`, `kit.el`, `kit.elc` (a class), `kit.ela` (attributes),
+  `kit.keyed`, `kit.void`, `kit.raw`; attributes `kit.at`, `kit.cls`,
+  `kit.id`, `kit.style`, `kit.at.if`; `kit.when`, `kit.pick`, `kit.cats`.
+- Tags the widgets fire: a link within the page `go:URL` (an `<a href>`
+  whose click is stopped; `kit.go(url)` answers its effects: `Navigate`,
+  and `ScrollTo` the top unless the URL has a `#fragment`, as a Reflex
+  router's pushState and scroll do), `in:NAME` for an input's, a
+  textarea's or a select's new value, `do:NAME` for a button, a check box
+  or Enter (`kit.input.enter`). `kit.tag.is` and `kit.tag.arg` read them.
+- Texts kept by name (`kit.Kv`: a form's fields, a page's flags):
+  `kit.get`, `kit.set`, `kit.del`, `kit.has`, `kit.on`, `kit.flip`.
+- `kit.cookie(document.cookie, name)`: a cookie's value, as servant's
+  clients read an XSRF token (the first of that name, pieces trimmed).
+
+Every walk is a tail call, a loop in JavaScript: `checks.kit` runs
+`probe/Kit.bend`'s worked cases natively and on node with a 256 KB stack
+(an iPhone's is small), over a 50000-piece cookie text and list.
+
 ## Phones
 
 `bend page.html -o dist` writes a plain web directory: the page and one
