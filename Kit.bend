@@ -332,3 +332,31 @@ def kit.ck.find(ps: List<&2, String>, +name: String) -> Maybe<&2, String>:
 
 def kit.cookie(s: String, +name: String) -> Maybe<&2, String>:
   kit.ck.find(kit.ck.go(s, kit.Ck{"", []}), name)
+
+# The CSS selector of the element with this id, whatever its characters
+# (getElementById's element): an attribute selector, the id a CSS string
+# (`"` and `\` escaped, a line break as `\a `)
+def kit.sel.id.go(s: String, acc: String) -> String:
+  match s:
+    case SNil{}:
+      acc
+    case SCon{Chr{34}, t}:
+      kit.sel.id.go(t, SCon{Chr{34}, SCon{Chr{92}, acc}})
+    case SCon{Chr{92}, t}:
+      kit.sel.id.go(t, SCon{Chr{92}, SCon{Chr{92}, acc}})
+    case SCon{Chr{10}, t}:
+      kit.sel.id.go(t, SCon{Chr{32}, SCon{Chr{97}, SCon{Chr{92}, acc}}})
+    case SCon{c, t}:
+      kit.sel.id.go(t, SCon{c, acc})
+
+def kit.sel.id(s: String) -> String:
+  "[id=\"" ++ kit.srev(kit.sel.id.go(s, ""), "\"]")
+
+# The page scrolled to the element a fragment names (its top at the view's
+# top, as scrollIntoView(true)), if there is a fragment
+def kit.frag(+hash: String) -> List<&2, W.Effect>:
+  match hash:
+    case SNil{}:
+      []
+    case h:
+      [W.ScrollInto{kit.sel.id(h), "start"}]

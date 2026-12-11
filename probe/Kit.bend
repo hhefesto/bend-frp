@@ -22,6 +22,8 @@ def eff.show(e: W.Effect) -> String:
       "nav " ++ u
     case W.ScrollTo{y, s}:
       "top"
+    case W.ScrollInto{q, b}:
+      "into " ++ q ++ " " ++ b
     case other:
       "?"
 
@@ -76,6 +78,10 @@ def others() -> List<&2, T>:
   , eqs("cookie none", may(K.kit.cookie("", "a")), "none")
   , eqs("cookie empty", may(K.kit.cookie("a=", "a")), "some ")
   , eqs("trim", K.kit.trim("  a b  "), "a b")
+  , eqs("sel.id", K.kit.sel.id("post_12"), "[id=\"post_12\"]")
+  , eqs("sel.id odd", K.kit.sel.id("a\"b\\c d?"), "[id=\"a\\\"b\\\\c d?\"]")
+  , eqs("frag", effs.show(K.kit.frag("")), "")
+  , eqs("frag some", effs.show(K.kit.frag("Intro-1")), "into [id=\"Intro-1\"] start;")
   ]
 
 def count(ts: List<&2, T>, +ok: Nat, +all: Nat, +fails: String) -> String:
