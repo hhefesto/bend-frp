@@ -491,6 +491,18 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       try {
         q1(fx.sel)?.setSelectionRange(n, n);
       } catch (_) {}
+    } else if (fx.$ === "Insert") {
+      const e = q1(fx.sel);
+      if (e) {
+        e.focus();
+        try {
+          e.setSelectionRange(fx.from, fx.to);
+        } catch (_) {}
+        document.execCommand("insertText", false, fx.text);
+        try {
+          e.setSelectionRange(fx.start, fx.end);
+        } catch (_) {}
+      }
     } else if (fx.$ === "Click") {
       q1(fx.sel)?.click();
     } else if (fx.$ === "Open") {
@@ -666,14 +678,21 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     dom.__grafted = done;
   };
 
-  const create = (v) => {
+  // An svg element and what it holds are SVG's (made in its namespace, where
+  // an svg element made as HTML would be parsed and never drawn), as the
+  // HTML parser makes them; a foreignObject's inside is HTML again. ns: the
+  // namespace a parent gives what it holds (none: HTML's).
+  const SVG = "http://www.w3.org/2000/svg";
+  const inside = (dom) => (dom?.namespaceURI === SVG && dom.localName !== "foreignObject" ? SVG : null);
+  const create = (v, ns = null) => {
     if (v.$ === "HText") return document.createTextNode(v.s);
-    const dom = document.createElement(v.tag);
+    const n = v.tag === "svg" ? SVG : ns;
+    const dom = n ? document.createElementNS(n, v.tag) : document.createElement(v.tag);
     setAttrs(dom, v.attrs);
     if (v.$ === "HRaw") {
       dom.innerHTML = v.html;
       if (dom.__graft.length) graft(dom);
-    } else each(v.kids, (k) => dom.appendChild(create(k)));
+    } else each(v.kids, (k) => dom.appendChild(create(k, inside(dom))));
     return dom;
   };
 
@@ -682,7 +701,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
   const walk = (dom, e) => {
     if (e.$ === "EKeep") return dom;
     if (e.$ === "ESwap") {
-      const fresh = create(e.node);
+      const fresh = create(e.node, inside(dom.parentNode));
       dom.parentNode.replaceChild(fresh, dom);
       return fresh;
     }
@@ -700,7 +719,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     let i = 0;
     each(e.kids, (k) => {
       if (k.$ === "KDrop") dom.removeChild(doms[i++]);
-      else if (k.$ === "KAdd") dom.appendChild(create(k.node));
+      else if (k.$ === "KAdd") dom.appendChild(create(k.node, inside(dom)));
       else walk(doms[i++], k.edit);
     });
     return dom;

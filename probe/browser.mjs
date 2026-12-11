@@ -3,9 +3,11 @@
 // Bend (any text as it was: colons, digits, emoji, newlines), a key stopped
 // by a decision made in Bend while the event is dispatched, a Keep (no
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
-// again, files given to the page, and a step that throws told to the app.
+// again, files given to the page, and a step that throws told to the app;
+// Fetch and Form (probe/fetch.html); SVG made in its namespace and Insert
+// (probe/svg.html).
 //
-//   node probe/browser.mjs PLAYWRIGHT_CORE DIST
+//   node probe/browser.mjs PLAYWRIGHT_CORE DIST FETCH_DIST SVG_DIST
 //
 // (probe/browser.sh builds DIST and finds Playwright.) Prints a report;
 // `fails` lists the checks that failed (none: all well).
@@ -13,7 +15,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
 
-const [core, dist, fetchDist] = process.argv.slice(2);
+const [core, dist, fetchDist, svgDist] = process.argv.slice(2);
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const server = createServer((q, a) => {
   // Fetch's page (probe/fetch.html): /echo answers 201 with the request's
@@ -49,8 +51,9 @@ const server = createServer((q, a) => {
     return;
   }
   if (q.url === "/missing") { a.writeHead(404, { "Content-Type": "text/plain" }); a.end("nope"); return; }
-  if (q.url.startsWith("/fetch/")) {
-    const g = join(fetchDist, decodeURIComponent(q.url.slice(7).split("?")[0]));
+  if (q.url.startsWith("/fetch/") || q.url.startsWith("/svg/")) {
+    const [, top, rest] = /^\/(fetch|svg)\/(.*)$/.exec(q.url);
+    const g = join(top === "svg" ? svgDist : fetchDist, decodeURIComponent(rest.split("?")[0]));
     if (!existsSync(g)) { a.writeHead(404); a.end(); return; }
     a.writeHead(200, { "Content-Type": types[extname(g)] || "application/octet-stream" });
     a.end(readFileSync(g));
@@ -134,6 +137,30 @@ try {
   r.fetched = await txt("#said");
   want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
     + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;");
+
+  // SVG: each element's namespace (s: SVG's, h: HTML's), as first drawn,
+  // then with an element added inside the svg and one made again in place
+  await p.goto(url.replace("/browser.html", "/svg/svg.html"));
+  await p.waitForSelector("#insert");
+  const spaces = () => p.evaluate(() => ["#pic", "#dot", "#added", "#added title", "#fo", "#inner", "#beside"].map((s) => {
+    const e = document.querySelector(s);
+    return !e ? "-" : e.namespaceURI === "http://www.w3.org/2000/svg" ? "s" : e.namespaceURI === "http://www.w3.org/1999/xhtml" ? "h" : "?";
+  }).join("") + " " + document.querySelector("#dot").localName);
+  r.svg = await spaces();
+  want("svg drawn", r.svg, "ss--shh circle");
+  await p.click("#more");
+  r.svgMore = await spaces();
+  want("svg added and swapped", r.svgMore, "sssssh" + "h ellipse");
+  // Insert: b and the emoji after it replaced, the result's 2..5 selected,
+  // the input event told; then the box's undo takes it back
+  await p.fill("#box", "ab😀c");
+  await p.click("#insert");
+  r.inserted = await p.evaluate(() => { const b = document.getElementById("box"); return b.value + " " + b.selectionStart + "-" + b.selectionEnd + " " + (document.activeElement === b); });
+  want("insert", r.inserted, "a<b😀>c 2-5 true");
+  r.insertSaid = await txt("#said");
+  want("insert told", r.insertSaid, "ab😀c;a<b😀>c;");
+  await p.evaluate(() => document.execCommand("undo"));
+  want("insert undone", await p.inputValue("#box"), "ab😀c");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

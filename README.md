@@ -417,6 +417,17 @@ types say what each does):
 - The view port and what the view leaves alone: `ScrollTo`, `ScrollBy`,
   `ScrollInto`, `SetVar`, `SetClass`, `Replay`, `SetStyle`, `SetProp`,
   `Caret`, `Click`, `Reload`, `Confirm`.
+- A box's text edited as typing would edit it: `Insert{sel, from, to,
+  text, start, end}` replaces the span from..to with text through
+  `document.execCommand("insertText")` (the box's undo takes it back, its
+  input event fires) and selects start..end of the result, the offsets in
+  UTF-16 units as the browser counts them (`QProp`'s `selectionStart`).
+  A formatting toolbar or a shortcut (Ctrl+B) is this after a `Measure` of
+  the box's value and selection.
+- SVG: an `svg` element and what it holds are made in SVG's namespace (an
+  `svg` made as HTML is parsed and never drawn), as the HTML parser makes
+  them, a `foreignObject`'s inside HTML again; the view writes them as it
+  writes any element (`HNode{"svg", ...}`).
 - The page's scroller: the window, or the element marked
   `data-scroll-root` while its CSS lets it scroll (`overflow-y: auto` or
   `scroll`). Then `QWin`'s scroll and page height are the element's,
@@ -457,7 +468,10 @@ back in Bend, the first's cookie headers as the cookies were when it went
 (one set again after the page started; one with no cookie, so absent),
 then a Form with two fields (one a cookie's) and the file the probe chose,
 its parts read back by the server, and one with no file chosen, which
-sends nothing (`fails: []`). mugen-app's chat is the large one:
+sends nothing; then `probe/svg.html` (`probe/Svg.bend`), each element's
+namespace as first drawn and after an element is added inside the svg and
+one made again in its place, and an Insert across an emoji, its selection,
+its input event and its undo (`fails: []`). mugen-app's chat is the large one:
 its browser tests (`web/test/`, iPhone and desk) gave the same reports on
 its Bend page as on the mugen.js one.
 

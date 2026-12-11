@@ -102,6 +102,7 @@
           browser = inSource pkgs "browser" ''
             bend probe/browser.html -o $out
             bend probe/fetch.html -o $out/fetch
+            bend probe/svg.html -o $out/svg
           '';
         }
       );
@@ -115,7 +116,7 @@
           '';
           # every module and example checks
           modules = inSource pkgs "modules" ''
-            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend examples/todo/App.bend; do
+            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend probe/Svg.bend examples/todo/App.bend; do
               echo "== $f"
               bend $f --check-only 2>&1 | tee log
               grep -q 'ALL PROOFS CHECK' log

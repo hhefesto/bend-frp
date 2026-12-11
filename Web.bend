@@ -178,6 +178,14 @@ type Effect is Data:
   SetProp{+sel: String, +name: String, +value: String}
   Caret{+sel: String, +before: String}
   Click{+sel: String}
+  # In the first box sel matches (an input, a textarea), its text from from
+  # to to replaced with text as typing would replace it (the box focused,
+  # that span selected, then document.execCommand("insertText"): the box's
+  # own undo takes it back, and its input event fires), then the result's
+  # span from start to end selected. Offsets count as the browser counts a
+  # box's text and its selection (QProp's "selectionStart"): in UTF-16
+  # units, where a character past U+FFFF takes two.
+  Insert{+sel: String, +from: U32, +to: U32, +text: String, +start: U32, +end: U32}
   # A new tab (a browser opens one only within a tap's or a key's event); the
   # page loaded again; a question with OK and Cancel: Input{tag, "yes" or "no"}.
   Open{+url: String}
