@@ -335,7 +335,12 @@ runs a window:
   token, a Content-Type: none is added) and whose answer comes back whatever
   its status, as fields that `W.reply` reads: `W.Reply{status, body}`, status
   0 when no answer came (the network, the page going). A page that needs a
-  request's headers or a 4xx's body needs no script of its own for it.
+  request's headers or a 4xx's body needs no script of its own for it. A
+  header may be `W.FromCookie{name, cookie}`: its value is that cookie's as
+  the request goes (none when there is no such cookie), as a double-submit
+  token (servant-auth's `XSRF-TOKEN` as `X-XSRF-TOKEN`) must be: a server
+  may set the cookie afresh with any answer, an image's included, so a value
+  read earlier and kept in the state can be stale by the time it is sent.
 - Effects (as reflex-dom's): `Http` and `Fetch` requests, `After` timers,
   `FocusId` (the focus to an element; `Focus` before Bend 2.0.40's Base took
   that name), `Host`
@@ -442,7 +447,9 @@ made in Bend while it is dispatched, a Keep that draws nothing, a graft put
 in and taken out, files given to the page, and a step that overflows the
 stack told to the app; then `probe/fetch.html` (`probe/Fetch.bend`), a Fetch
 with its own headers and body answered 201 and one answered 404, both read
-back in Bend (`fails: []`). mugen-app's chat is the large one:
+back in Bend, the first's cookie headers as the cookies were when it went
+(one set again after the page started; one with no cookie, so absent)
+(`fails: []`). mugen-app's chat is the large one:
 its browser tests (`web/test/`, iPhone and desk) gave the same reports on
 its Bend page as on the mugen.js one.
 

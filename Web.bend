@@ -79,9 +79,15 @@ type Html is Data:
   # An element whose inside is ready-made HTML.
   HRaw{+tag: String, +key: String, +attrs: List<&2, Attr>, +html: String}
 
-# A request's header: its name and value.
+# A request's header: its name and value; or (FromCookie) its value the
+# cookie's of that name (in document.cookie, read as Kit.bend's kit.cookie
+# reads it) at the moment the request goes, and no such header when there
+# is no such cookie. A double-submit token (servant-auth's XSRF-TOKEN) is
+# this: a server may set it afresh with any answer, an image's included, so
+# one read earlier may no longer be the one the request's cookies carry.
 type Header is Data:
   Header{+name: String, +value: String}
+  FromCookie{+name: String, +cookie: String}
 
 # What the app asks of the world: each answer comes back as an Input.
 type Effect is Data:

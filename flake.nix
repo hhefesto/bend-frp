@@ -44,7 +44,7 @@
         pkgs.runCommand "bend-frp-hub" { } ''
           mkdir -p $out/proof
           cp ${src}/hub/Package.bend ${src}/LICENSE $out/
-          cp ${src}/{Frp,Dyn,Ops,Web,LAWS,PROPOSED,PROOF}.bend $out/
+          cp ${src}/{Frp,Dyn,Ops,Web,Kit,LAWS,PROPOSED,PROOF}.bend $out/
           cp ${src}/proof/*.bend $out/proof/
         '';
       # Lean v4.34.0, the release `bend --verdict` builds its kernel with
@@ -180,7 +180,7 @@
             bend Package.bend --verdict 2>&1 | tee ../log
             grep -qx 'ALL PROOFS CHECK' ../log
             find . -type f | sort | tee ../files
-            test "$(wc -l < ../files)" = 15
+            test "$(wc -l < ../files)" = 16
             cp ../log $out
           '';
           inherit (self.packages.${system}) todo probe browser;

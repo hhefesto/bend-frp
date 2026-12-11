@@ -3,5 +3,8 @@
 <script type="module">
 import App from "./Fetch.bend";
 import { mount } from "../runtime.js";
+// (tok, not the first cookie, is set again before the request: browser.mjs)
+document.cookie = "a=1";
+document.cookie = "tok=old";
 window.page = mount(App, document.getElementById("root"));
 </script></body></html>

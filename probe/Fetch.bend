@@ -4,7 +4,10 @@ import ../Web.bend as W
 # Fetch on a small page (probe/fetch.html; probe/browser.sh drives it in
 # WebKit, its server answering /echo and /missing): a request with headers
 # of its own and a body, its status and body read back (W.reply), then one
-# the server has no page for. The state says what came back.
+# the server has no page for. The state says what came back. Two of the
+# headers are cookies' (FromCookie): tok's, as it is when the request goes
+# (the probe sets it again after the page started), and nope's, which no
+# cookie names, so no such header goes.
 
 type S is Data:
   S{+said: String}
@@ -13,7 +16,7 @@ def init() -> S:
   S{""}
 
 def echo() -> W.Effect:
-  W.Fetch{"echo", "POST", "/echo", [W.Header{"X-Auth-Token", "t0k"}, W.Header{"Content-Type", "application/json"}], "{\"a\":\"ü😀\"}"}
+  W.Fetch{"echo", "POST", "/echo", [W.Header{"X-Auth-Token", "t0k"}, W.Header{"Content-Type", "application/json"}, W.FromCookie{"X-Xsrf", "tok"}, W.FromCookie{"X-None", "nope"}], "{\"a\":\"ü😀\"}"}
 
 def missing() -> W.Effect:
   W.Fetch{"missing", "GET", "/missing", [W.Header{"X-Auth-Token", "t0k"}], ""}

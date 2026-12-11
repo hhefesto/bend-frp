@@ -35,6 +35,17 @@ const F = (x) => {
   return [...s].length + ":" + s;
 };
 const N = (x) => F(Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
+
+// A cookie's value now (a FromCookie header's), as Kit.bend's kit.cookie
+// reads document.cookie: the pieces between ";", spaces trimmed, the first
+// named name (before its first "="), its value after; null when none is.
+const cookie = (name) => {
+  for (const p of document.cookie.split(";")) {
+    const q = p.replace(/^ +| +$/g, "");
+    if (q.startsWith(name + "=")) return q.slice(name.length + 1);
+  }
+  return null;
+};
 const q1 = (sel) => {
   try {
     return document.querySelector(sel);
@@ -342,7 +353,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       // the app's own headers, and its answer whatever the status: fields
       // status and body (Web.bend's reply reads them); 0 when none came
       const headers = {};
-      each(fx.headers, (h) => (headers[h.name] = h.value));
+      each(fx.headers, (h) => {
+        if (h.$ !== "FromCookie") headers[h.name] = h.value;
+        else {
+          const v = cookie(h.cookie);
+          if (v !== null) headers[h.name] = v;
+        }
+      });
       const opts = { method: fx.method, credentials: "same-origin", headers };
       if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
       const told = (status, text) => fire(fx.tag, F(status) + F(text));

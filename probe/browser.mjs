@@ -17,12 +17,13 @@ const [core, dist, fetchDist] = process.argv.slice(2);
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const server = createServer((q, a) => {
   // Fetch's page (probe/fetch.html): /echo answers 201 with the request's
-  // token, media type and body; /missing, 404
+  // token, media type, cookie-made headers (X-None: "-" when absent) and
+  // body; /missing, 404
   if (q.url === "/echo") {
     let body = "";
     q.setEncoding("utf8");
     q.on("data", (c) => (body += c));
-    q.on("end", () => { a.writeHead(201, { "Content-Type": "text/plain; charset=utf-8" }); a.end(q.headers["x-auth-token"] + "|" + q.headers["content-type"] + "|" + body); });
+    q.on("end", () => { a.writeHead(201, { "Content-Type": "text/plain; charset=utf-8" }); a.end(q.headers["x-auth-token"] + "|" + q.headers["content-type"] + "|" + q.headers["x-xsrf"] + "|" + (q.headers["x-none"] ?? "-") + "|" + body); });
     return;
   }
   if (q.url === "/missing") { a.writeHead(404, { "Content-Type": "text/plain" }); a.end("nope"); return; }
@@ -97,13 +98,16 @@ try {
   want("the page goes on", (await p.click("#quiet"), await txt("#quiets")), "2");
 
   // Fetch: a request with its own headers and body, its status and body
-  // read back in Bend; then a 404, read back too (Http would say :failed)
+  // read back in Bend; then a 404, read back too (Http would say :failed).
+  // The cookie tok is set before the page starts and again after: its
+  // header is the second (read as the request goes, not before)
   await p.goto(url.replace("/browser.html", "/fetch/fetch.html"));
   await p.waitForSelector("#go");
+  await p.evaluate(() => { document.cookie = "tok=n3w=1"; });
   await p.click("#go");
   await p.waitForFunction(() => document.getElementById("said").textContent.includes("missing"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
-  want("fetch", r.fetched, 'echo 201 ok t0k|application/json|{"a":"ü😀"};missing 404 not ok nope;');
+  want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;');
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

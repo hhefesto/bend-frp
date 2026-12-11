@@ -2,7 +2,8 @@
 # one (hhefesto-frp@VERSION/FILE.bend) finds it: Frp.bend (events and
 # behaviors, as reflex's), Dyn.bend (dynamics), Ops.bend (their operators),
 # Web.bend (the browser layer: a page's view, inputs and effects, as
-# reflex-dom's); the laws in LAWS.bend and PROPOSED.bend, proved in
+# reflex-dom's), Kit.bend (a widget kit on it, as reflex-dom's el and
+# elClass); the laws in LAWS.bend and PROPOSED.bend, proved in
 # PROOF.bend and proof/.
 #
 # A page mounts its app with runtime.js, which is JavaScript and so not on
@@ -13,6 +14,7 @@ import ./Frp.bend as Frp
 import ./Dyn.bend as Dyn
 import ./Ops.bend as Ops
 import ./Web.bend as Web
+import ./Kit.bend as Kit
 import ./LAWS.bend as LAWS
 import ./PROPOSED.bend as PROPOSED
 import ./PROOF.bend as PROOF
