@@ -5,9 +5,9 @@ import ../Web.bend as W
 # drives it in WebKit): the page read (Measure), an event listened to and its
 # default stopped by a decision in Bend (Listen, Prevent), steps that keep the
 # view (Keep: no view made, no diff), HTML put into ready-made HTML (Graft,
-# Mark), what the view leaves alone set (SetClass), files given to the page,
-# and a failure told. The state says what came back, so the view (and the
-# driver) can check it.
+# Mark), what the view leaves alone set (SetClass), files given to the page
+# (the first read back as a data: URL), and a failure told. The state says
+# what came back, so the view (and the driver) can check it.
 
 type S is Data:
   S{+read: String, +keys: U32, +stopped: U32, +grafted: Bool, +quiet: U32, +files: String, +failed: String}
@@ -57,6 +57,21 @@ def files.of(gs: List<&2, W.Got>) -> String:
     case _:
       "?"
 
+# the first file given, read as a data: URL
+def files.read(gs: List<&2, W.Got>) -> List<&2, W.Effect>:
+  match gs:
+    case [W.AFiles{Con{W.Picked{h, n, k, sz}, r}}]:
+      [W.ReadUrl{"url", h}]
+    case _:
+      []
+
+def url.of(p: Maybe<&2, String> & List<&2, String>) -> String:
+  match p:
+    case (Some{u}, r):
+      u
+    case (None{}, r):
+      "unread"
+
 # A key on the page: x in the box is stopped (its default, typing an x,
 # does not happen: the decision is made here, as the event is dispatched),
 # others go on.
@@ -91,27 +106,29 @@ def deep(n: Nat) -> Nat:
     case 1n+p:
       1n+deep(p)
 
-def on.tag(start: Bool, measure: Bool, read: Bool, key: Bool, graft: Bool, q: Bool, fl: Bool, boom: Bool, failed: Bool, s: S, +v: String) -> S & W.Next:
-  match start measure read key graft q fl boom failed s:
-    case True{} _ _ _ _ _ _ _ _ t:
+def on.tag(start: Bool, measure: Bool, read: Bool, key: Bool, graft: Bool, q: Bool, fl: Bool, boom: Bool, failed: Bool, url: Bool, s: S, +v: String) -> S & W.Next:
+  match start measure read key graft q fl boom failed url s:
+    case _ _ _ _ _ _ _ _ _ True{} S{r, n, st, g, q, f, e}:
+      (S{r, n, st, g, q, f ++ " " ++ url.of(W.rd.prop(W.fields(v))), e}, W.Draw{[]})
+    case True{} _ _ _ _ _ _ _ _ _ t:
       (t, W.Draw{[W.listen("key", W.SDoc{}, "keydown", q.key()), W.Fails{"failed", "#fail"}]})
-    case False{} True{} _ _ _ _ _ _ _ t:
+    case False{} True{} _ _ _ _ _ _ _ _ t:
       (t, W.Keep{[W.Measure{"read", q.read()}]})
-    case False{} False{} True{} _ _ _ _ _ _ S{r, n, st, g, q, f, e}:
+    case False{} False{} True{} _ _ _ _ _ _ _ S{r, n, st, g, q, f, e}:
       (S{read.words(W.answers(q.read(), v)), n, st, g, q, f, e}, W.Draw{[]})
-    case False{} False{} False{} True{} _ _ _ _ _ t:
+    case False{} False{} False{} True{} _ _ _ _ _ _ t:
       on.key(key.stop(W.answers(q.key(), v)), t)
-    case False{} False{} False{} False{} True{} _ _ _ _ S{r, n, st, +g, q, f, e}:
+    case False{} False{} False{} False{} True{} _ _ _ _ _ S{r, n, st, +g, q, f, e}:
       (S{r, n, st, Bool.not(g), q, f, e}, W.Draw{[]})
-    case False{} False{} False{} False{} False{} True{} _ _ _ t:
+    case False{} False{} False{} False{} False{} True{} _ _ _ _ t:
       on.quiet(t)
-    case False{} False{} False{} False{} False{} False{} True{} _ _ S{r, n, st, g, q, f, e}:
-      (S{r, n, st, g, q, files.of(W.answers([W.QFiles{}], v)), e}, W.Draw{[]})
-    case False{} False{} False{} False{} False{} False{} False{} True{} _ t:
+    case False{} False{} False{} False{} False{} False{} True{} _ _ _ S{r, n, st, g, q, f, e}:
+      (S{r, n, st, g, q, files.of(W.answers([W.QFiles{}], v)), e}, W.Draw{files.read(W.answers([W.QFiles{}], v))})
+    case False{} False{} False{} False{} False{} False{} False{} True{} _ _ t:
       (t, W.Draw{[W.SetVar{"--deep", Nat.show(deep(300000n))}]})
-    case False{} False{} False{} False{} False{} False{} False{} False{} True{} S{r, n, st, g, q, f, e}:
+    case False{} False{} False{} False{} False{} False{} False{} False{} True{} _ S{r, n, st, g, q, f, e}:
       (S{r, n, st, g, q, f, v}, W.Draw{[]})
-    case False{} False{} False{} False{} False{} False{} False{} False{} False{} t:
+    case False{} False{} False{} False{} False{} False{} False{} False{} False{} _ t:
       (t, W.Keep{[]})
 
 def update(s: S, i: W.Input) -> S & W.Next:
@@ -119,7 +136,7 @@ def update(s: S, i: W.Input) -> S & W.Next:
     case W.Input{at, +tag, +v}:
       on.tag(String.eq(tag, "start"), String.eq(tag, "measure"), String.eq(tag, "read"), String.eq(tag, "key"),
              String.eq(tag, "graft"), String.eq(tag, "quiet"), String.eq(tag, "files"), String.eq(tag, "boom"),
-             String.eq(tag, "failed"), s, v)
+             String.eq(tag, "failed"), String.eq(tag, "url"), s, v)
 
 def grafts(on: Bool) -> List<&2, W.Attr>:
   match on:

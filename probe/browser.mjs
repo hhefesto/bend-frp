@@ -86,7 +86,8 @@ try {
 
   // files given to the page (a test's, or a share's), as a QFiles answer
   await p.evaluate(() => window.page.files("files", [new File(["abc"], "a.txt", { type: "text/plain" })]));
-  want("files", await txt("#files"), "a.txt text/plain 3;");
+  await p.waitForFunction(() => document.getElementById("files").textContent.includes("data:"), null, { timeout: 5000 }).catch(() => {});
+  want("files", await txt("#files"), "a.txt text/plain 3; data:text/plain;base64,YWJj");
 
   // a step that throws (no stack for it): the app told
   await p.click("#boom");

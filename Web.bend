@@ -100,7 +100,9 @@ type Effect is Data:
   # A function of the page's own (window.bendFrp[name]), with a string; its
   # answer, if it returns a string, comes back as Input{tag, it}.
   Host{+tag: String, +name: String, +arg: String}
-  # A WebSocket to url, known by tag: Input{tag ++ ":open", ""} once it opens,
+  # A WebSocket to url (a path is the page's own site: /live is
+  # ws://site/live, or wss:// under https), known by tag: Input{tag ++
+  # ":open", ""} once it opens,
   # Input{tag, the message} for each message, Input{tag ++ ":closed", ""} once
   # it closes.
   WsOpen{+tag: String, +url: String}
@@ -169,9 +171,11 @@ type Effect is Data:
   # status 0: nothing came back, the body then says why); read as an image
   # (Input{tag, fields: 1, width, height}, or 0 if it cannot be); drawn again
   # w x h on bg as kind ("image/jpeg") at quality (Input{tag, fields: 1, the new file, its
-  # size}, or 0); forgotten.
+  # size}, or 0); read whole as a data: URL (Input{tag, fields: 1, the URL},
+  # or 0 and ""); forgotten.
   Upload{+tag: String, +url: String, +file: U32}
   Decode{+tag: String, +file: U32}
+  ReadUrl{+tag: String, +file: U32}
   Redraw{+tag: String, +file: U32, +w: U32, +h: U32, +kind: String, +quality: F32, +bg: String}
   Forget{+file: U32}
   # What fails in runtime.js (an input dropped, a redraw, an effect) as

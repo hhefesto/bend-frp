@@ -358,7 +358,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       const a = host[fx.name]?.(fx.arg, (v) => fire(fx.tag, String(v)));
       if (typeof a === "string") answer(fx.tag, a);
     } else if (fx.$ === "WsOpen") {
-      const ws = new WebSocket(fx.url);
+      const ws = new WebSocket(new URL(fx.url, location.href.replace(/^http/, "ws")));
       sockets[fx.tag] = ws;
       ws.onopen = () => fire(fx.tag + ":open", "");
       ws.onmessage = (m) => fire(fx.tag, String(m.data));
@@ -505,6 +505,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 0, 0, c.width, c.height);
       c.toBlob((b) => fire(fx.tag, b ? F(1) + F(keep(b)) + F(b.size) : F(0) + F(0) + F(0)), fx.kind, fx.quality);
+    } else if (fx.$ === "ReadUrl") {
+      const f = files.get(fx.file);
+      if (!f) return answer(fx.tag, F(0) + F(""));
+      const r = new FileReader();
+      r.onload = () => fire(fx.tag, F(1) + F(String(r.result)));
+      r.onerror = () => fire(fx.tag, F(0) + F(""));
+      r.readAsDataURL(f);
     } else if (fx.$ === "Forget") {
       files.delete(fx.file);
       images.delete(fx.file);
