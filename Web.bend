@@ -131,7 +131,9 @@ type Effect is Data:
   # Go to url in the page's history (pushState), and tell each Route.
   Navigate{+url: String}
   # The browser's storage for this site (localStorage): keep value under key;
-  # Input{tag, the value kept under key, or ""}; forget key.
+  # Input{tag, the value kept under key, or ""}; forget key. A browser that
+  # refuses the site its storage keeps nothing: a StoreGet answers "" all
+  # the same (an app may wait on it to start).
   StoreSet{+key: String, +value: String}
   StoreGet{+tag: String, +key: String}
   StoreDel{+key: String}

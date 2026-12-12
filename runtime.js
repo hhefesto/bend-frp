@@ -404,11 +404,21 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       history.pushState(null, "", fx.url);
       routed();
     } else if (fx.$ === "StoreSet") {
-      localStorage.setItem(fx.key, fx.value);
+      // (a browser that refuses the site its storage, or has it full, throws:
+      // then nothing is kept, and a StoreGet still answers)
+      try {
+        localStorage.setItem(fx.key, fx.value);
+      } catch (_) {}
     } else if (fx.$ === "StoreGet") {
-      answer(fx.tag, localStorage.getItem(fx.key) ?? "");
+      let v = null;
+      try {
+        v = localStorage.getItem(fx.key);
+      } catch (_) {}
+      answer(fx.tag, v ?? "");
     } else if (fx.$ === "StoreDel") {
-      localStorage.removeItem(fx.key);
+      try {
+        localStorage.removeItem(fx.key);
+      } catch (_) {}
     } else if (fx.$ === "Measure") {
       answer(fx.tag, ask(fx.qs, cur));
     } else if (fx.$ === "Listen") {
