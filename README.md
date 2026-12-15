@@ -561,16 +561,18 @@ with Xcode, Android with Gradle (Linux works).
 
 ## From the Bend hub
 
-Published as `hhefesto-frp@1.4.0.0` (`0x66d117a0032b7bc1194ecea118535cf5`, public and permanent, MIT), the package
+Published as `hhefesto-frp@1.5.0.0` (`0xaab089cb894f0df0cd11abe2ec7c35b2`, public and permanent, MIT), the package
 `nix build .#hub` makes (`checks.hub` checks it alone, under --verdict):
 
 ```python
-import hhefesto-frp@1.4.0.0/Web.bend as M
+import hhefesto-frp@1.5.0.0/Web.bend as M
 ```
 
 Every module is in it at the path it has here (`hub/Package.bend`, its
 entry, imports them all). runtime.js is JavaScript and so not on the hub: take it from here. Fetched from the hub into an empty
-`BEND_LIB`, it checks and runs under Bend 2.0.39 (2026-12-15; 1.3.0.0,
+`BEND_LIB`, it checks and runs under Bend 2.0.39 (2026-12-15; 1.4.0.0,
+`0x66d117a0032b7bc1194ecea118535cf5`, without Web.bend's Clip, the same
+day; 1.3.0.0,
 `0x29b203b7fdc10a469a3d2136315e5ec3`, without Web.bend's Resync, the same
 day; 1.2.0.0,
 `0xdfc27afe1442cf88328a89c8d16c305f`, without Record.bend and Web.bend's
