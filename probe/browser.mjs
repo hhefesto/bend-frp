@@ -4,7 +4,8 @@
 // by a decision made in Bend while the event is dispatched, a Keep (no
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
 // again, files given to the page, and a step that throws told to the app;
-// Fetch and Form (probe/fetch.html); SVG made in its namespace and Insert
+// Fetch, Form, Forms and Download (probe/fetch.html); SVG made in its
+// namespace, Insert, QSvgPt, a check box's data-carry and SetAttr
 // (probe/svg.html).
 //
 //   node probe/browser.mjs PLAYWRIGHT_CORE DIST FETCH_DIST SVG_DIST
@@ -132,11 +133,24 @@ try {
   // then a Form: two fields (one the cookie's) and the file chosen here; and
   // one with no file chosen, which sends nothing
   await p.setInputFiles("#pick", { name: "a.zip", mimeType: "application/zip", buffer: Buffer.from("PK!") });
+  // and Forms: the three files chosen in #many, the first under its own
+  // part and the rest numbered after it; then all of them numbered from 0
+  await p.setInputFiles("#many", [
+    { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("A") },
+    { name: "b.txt", mimeType: "text/plain", buffer: Buffer.from("B") },
+    { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from("C") },
+  ]);
   await p.click("#go");
-  await p.waitForFunction(() => document.getElementById("said").textContent.includes("unchosen"), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("forms0"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
   want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
-    + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;");
+    + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;"
+    + "forms 201 ok multipart/form-data|-|name=x,lead(a.txt text/plain)=A,more0(b.txt text/plain)=B,more1(c.csv text/csv)=C;"
+    + "forms0 201 ok multipart/form-data|-|f0(a.txt text/plain)=A,f1(b.txt text/plain)=B,f2(c.csv text/csv)=C;");
+  // Download: the text offered as a file, under its name
+  const [d] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#dl")]);
+  r.download = d.suggestedFilename() + "|" + readFileSync(await d.path(), "utf8");
+  want("download", r.download, "fit-1.csv|x,y\n1,ü😀\n");
 
   // SVG: each element's namespace (s: SVG's, h: HTML's), as first drawn,
   // then with an element added inside the svg and one made again in place
@@ -161,6 +175,22 @@ try {
   want("insert told", r.insertSaid, "ab😀c;a<b😀>c;");
   await p.evaluate(() => document.execCommand("undo"));
   want("insert undone", await p.inputValue("#box"), "ab😀c");
+  // QSvgPt: a double click 20 px right of the svg's corner and 10 down, the
+  // svg drawn at twice its viewBox, is at (10, 5) in its units (tenths)
+  await p.dblclick("#pic", { position: { x: 20, y: 10 } });
+  // a check box with data-carry="checked" carries whether it is checked
+  await p.click("#tick");
+  await p.click("#tick");
+  await p.waitForFunction(() => document.getElementById("got").textContent.split("tick").length === 3, null, { timeout: 5000 }).catch(() => {});
+  r.got = await txt("#got");
+  want("svg point, check box", r.got, "pt found 100 50;tick true;tick false;");
+  // SetAttr: points on the polyline, kept through a redraw (a tick)
+  await p.click("#pts");
+  const pts = () => p.evaluate(() => document.getElementById("line").getAttribute("points"));
+  want("set attr", await pts(), "1,2 3,4");
+  await p.click("#tick");
+  await p.waitForFunction(() => document.getElementById("got").textContent.split("tick").length === 4, null, { timeout: 5000 }).catch(() => {});
+  want("set attr kept", await pts(), "1,2 3,4");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

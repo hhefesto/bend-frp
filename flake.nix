@@ -29,6 +29,7 @@
           ./proof
           ./Web.bend
           ./Kit.bend
+          ./Record.bend
           ./runtime.js
           ./probe
           ./examples
@@ -44,7 +45,7 @@
         pkgs.runCommand "bend-frp-hub" { } ''
           mkdir -p $out/proof
           cp ${src}/hub/Package.bend ${src}/LICENSE $out/
-          cp ${src}/{Frp,Dyn,Ops,Web,Kit,LAWS,PROPOSED,PROOF}.bend $out/
+          cp ${src}/{Frp,Dyn,Ops,Web,Kit,Record,LAWS,PROPOSED,PROOF}.bend $out/
           cp ${src}/proof/*.bend $out/proof/
         '';
       # Lean v4.34.0, the release `bend --verdict` builds its kernel with
@@ -116,7 +117,7 @@
           '';
           # every module and example checks
           modules = inSource pkgs "modules" ''
-            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend probe/Svg.bend examples/todo/App.bend; do
+            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend Record.bend probe/Record.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend probe/Svg.bend examples/todo/App.bend; do
               echo "== $f"
               bend $f --check-only 2>&1 | tee log
               grep -q 'ALL PROOFS CHECK' log
@@ -153,6 +154,11 @@
             bend probe/Page.bend 2>&1 | tee $out
             grep -qxF '["<div class=\"app\">a &lt; b &amp; &quot;c&quot;<input value=\"q&quot;x\" checked><p><b>raw</b></p></div>", "notes|7", "a|b"]' $out
           '';
+          # Record.bend writes a record's source as worked out by hand
+          record = inSource pkgs "record" ''
+            bend probe/Record.bend 2>&1 | tee $out
+            grep -qxF '"import Base\n\n# Written by StateGen.bend (bend-frp'"'"'s Record.bend): a getter and a setter for each field.\n\ntype B is Data:\n  B{+on: Bool, +n: U32}\n\ndef b.init() -> B:\n  B{False{}, 7}\n\ndef b.on(+s: B) -> Bool:\n  match s:\n    case B{v, f1}:\n      v\n\ndef b.on.to(+s: B, +v: Bool) -> B:\n  match s:\n    case B{old, f1}:\n      B{v, f1}\n\ndef b.n(+s: B) -> U32:\n  match s:\n    case B{f0, v}:\n      v\n\ndef b.n.to(+s: B, +v: U32) -> B:\n  match s:\n    case B{f0, old}:\n      B{f0, v}"' $out
+          '';
           # Kit.bend's widgets and helpers against worked values
           # (probe/Kit.bend), natively and as JavaScript on a 256 KB stack
           # (an iPhone's is small), with a 50000-piece cookie text and list
@@ -181,7 +187,7 @@
             bend Package.bend --verdict 2>&1 | tee ../log
             grep -qx 'ALL PROOFS CHECK' ../log
             find . -type f | sort | tee ../files
-            test "$(wc -l < ../files)" = 16
+            test "$(wc -l < ../files)" = 17
             cp ../log $out
           '';
           inherit (self.packages.${system}) todo probe browser;

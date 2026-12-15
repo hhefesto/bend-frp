@@ -346,7 +346,23 @@ runs a window:
   browser's): the fields (Headers: a name and its text, or a cookie's),
   then the file a file input (`sel`) has chosen as the part `part`, under
   its own name; answered as a Fetch is, or, when no file is chosen, with
-  nothing sent and status 0, body "no file".
+  nothing sent and status 0, body "no file". `Forms{tag, method, url,
+  headers, fields, first, rest, sel}` sends every file a `multiple` input
+  has chosen, in the order chosen: the first as the part `first`, each one
+  after it as `rest` and its place among those (`rest0`, `rest1`, ...; with
+  `first` "", all of them so, from 0), as reflex-dom's postForms of one
+  map does.
+- `Download{name, kind, text}`: text the app made offered as a file to
+  save (a CSV, an exported SVG), as a page's download link to a blob is.
+  The browser may change the name to suit its own rules (WebKit puts `_`
+  for a space), so a name of letters, digits, `-`, `_` and `.` stays as
+  given. probe/browser.mjs checks Forms, Download, the check box's carry,
+  `QSvgPt` and `SetAttr` in WebKit.
+- A check box's or a radio's change carries whether it is checked now
+  ("true", "false") when the element has `data-carry="checked"`, as
+  reflex-dom's checkedChange does (otherwise its `value`, "on"): an app
+  whose box shows a document the server keeps sends what the user set,
+  not the flip of what the view last drew.
 - Effects (as reflex-dom's): `Http`, `Fetch` and `Form` requests, `After` timers,
   `FocusId` (the focus to an element; `Focus` before Bend 2.0.40's Base took
   that name), `Host`
@@ -405,8 +421,11 @@ types say what each does):
 - `Listen{tag, src, event, passive, capture, frame, queries}` (`W.listen`,
   `listen.passive`, `listen.capture`, `listen.frame`): an event at the
   window, the document or the visual viewport, with the queries answered as
-  it happens, and four that read the event (`QEvent{path}`,
-  `QTarget{sel, attr}`, `QFiles`, `QData{kind}`); `frame` coalesces a burst
+  it happens, and five that read the event (`QEvent{path}`,
+  `QTarget{sel, attr}`, `QFiles`, `QData{kind}`, and `QSvgPt{sel}`: the
+  pointer in the user units of an SVG, through the inverse of its screen
+  transform, so a plot's viewBox, its scaling and letterboxing, are
+  undone); `frame` coalesces a burst
   (a scroll) to one input a display frame. `Observe{tag, WResize | WNear,
   sel, queries}`: ResizeObserver and IntersectionObserver, bound again to
   the nodes a redraw makes. `Frame{tag}`: the next display frame.
@@ -416,6 +435,7 @@ types say what each does):
   tab) act on it.
 - The view port and what the view leaves alone: `ScrollTo`, `ScrollBy`,
   `ScrollInto`, `SetVar`, `SetClass`, `Replay`, `SetStyle`, `SetProp`,
+  `SetAttr` (an attribute that is no property: an SVG shape's `points`),
   `Caret`, `Click`, `Reload`, `Confirm`.
 - A box's text edited as typing would edit it: `Insert{sel, from, to,
   text, start, end}` replaces the span from..to with text through
@@ -508,6 +528,19 @@ K.kit.elc("nav", "navbar", [
 Every walk is a tail call, a loop in JavaScript: `checks.kit` runs
 `probe/Kit.bend`'s worked cases natively and on node with a 256 KB stack
 (an iPhone's is small), over a 50000-piece cookie text and list.
+
+## Records
+
+A page's state is one record of many fields, and Bend has no record
+update: a step that changes one field would spell out all of them.
+`Record.bend` (prefix `rec.`) writes a record's Bend source from a list of
+its fields (a name, a type, a first value): the type, the def that makes
+its first value, and a getter `f(s)` and a setter `f.to(s, v)` for each
+field, a record's prefix before each name. An app runs it from a small
+program of its own (`bend StateGen.bend > State.bend`), so a field added
+to the list changes no other line. `probe/Record.bend` (`checks.record`)
+is its worked case. (mugen-app's chat wrote its State.bend so, from a
+StateGen of its own; Spectra2's web client is the first to use this one.)
 
 ## Phones
 

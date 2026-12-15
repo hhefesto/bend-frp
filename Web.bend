@@ -107,6 +107,17 @@ type Effect is Data:
   # own name. Answered as a Fetch is; when sel has no file chosen nothing
   # is sent, and the answer is status 0, the body "no file".
   Form{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +fields: List<&2, Header>, +part: String, +sel: String}
+  # A Form of every file the first element sel matches has chosen (a file
+  # input with `multiple`), in the order chosen: the first under the part
+  # named first, each one after it under rest and its place among those
+  # after (rest0, rest1, ...); with first "", every one under rest and its
+  # place from 0. Answered as a Form is (status 0, "no file", when none is
+  # chosen).
+  Forms{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +fields: List<&2, Header>, +first: String, +rest: String, +sel: String}
+  # This text offered as a file to save, under this name and type
+  # ("text/csv", "image/svg+xml"): what a page's "Download" link to text it
+  # made does.
+  Download{+name: String, +kind: String, +text: String}
   # An Input with this tag after ms milliseconds.
   After{+tag: String, +ms: U32}
   # The keyboard's focus to the element with this id. (Not Focus: Bend
@@ -172,12 +183,16 @@ type Effect is Data:
   # the page's root ("--kb"); a class on, or off, every element sel matches;
   # a class taken off and put on again (its animation plays again); a style;
   # a property ("value", "hidden", "textContent"; "true" and "false" for a
-  # flag); the caret just after the text before (in a box); a click.
+  # flag); an attribute of every element sel matches (an SVG shape's
+  # "points" or "d", which are no properties: one the view does not write,
+  # or it writes it again at its next change); the caret just after the
+  # text before (in a box); a click.
   SetVar{+name: String, +value: String}
   SetClass{+sel: String, +cls: String, +on: Bool}
   Replay{+sel: String, +cls: String}
   SetStyle{+sel: String, +name: String, +value: String}
   SetProp{+sel: String, +name: String, +value: String}
+  SetAttr{+sel: String, +name: String, +value: String}
   Caret{+sel: String, +before: String}
   Click{+sel: String}
   # In the first box sel matches (an input, a textarea), its text from from
@@ -254,6 +269,11 @@ type Query is Data:
   QLocal{+iso: String}
   # the page's address: its origin, path, query and fragment: rd.place
   QPlace{}
+  # in a Listen, the event's point (clientX, clientY) in the user units of
+  # the first SVG element sel matches, through the inverse of its screen
+  # transform (its viewBox, its scale and letterboxing, a CSS transform):
+  # found, x, y: rd.svgpt
+  QSvgPt{+sel: String}
 
 # Where a Listen listens.
 type Src is Data:
@@ -977,6 +997,16 @@ def rd.place(fs: List<&2, String>) -> Place & List<&2, String>:
     case r:
       (Place{"", "", "", ""}, [])
 
+type SvgPt is Data:
+  SvgPt{+found: Bool, +x: F32, +y: F32}
+
+def rd.svgpt(fs: List<&2, String>) -> SvgPt & List<&2, String>:
+  match fs:
+    case Con{+f, Con{+x, Con{+y, r}}}:
+      (SvgPt{flag(f), num(x), num(y)}, r)
+    case r:
+      (SvgPt{False{}, 0.0, 0.0}, [])
+
 # An answer, read against the queries that asked it: each query's answer,
 # in order, as data to match on.
 type Got is Data:
@@ -991,6 +1021,7 @@ type Got is Data:
   AFiles{+files: List<&2, Picked>}
   ALocal{+local: Local}
   APlace{+place: Place}
+  ASvgPt{+pt: SvgPt}
 
 def got.win(p: Win & List<&2, String>) -> Got & List<&2, String>:
   (w, r) = p
@@ -1032,6 +1063,10 @@ def got.place(p: Place & List<&2, String>) -> Got & List<&2, String>:
   (v, r) = p
   (APlace{v}, r)
 
+def got.svgpt(p: SvgPt & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (ASvgPt{v}, r)
+
 def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
   match q:
     case QWin{}:
@@ -1058,6 +1093,8 @@ def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
       got.local(rd.local(fs))
     case QPlace{}:
       got.place(rd.place(fs))
+    case QSvgPt{s}:
+      got.svgpt(rd.svgpt(fs))
 
 # What is left to read, and the answers read (the last first).
 type Reading is Data:

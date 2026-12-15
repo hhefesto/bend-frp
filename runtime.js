@@ -24,6 +24,9 @@ const keyOf = (e) =>
 const carried = (e) => {
   if (e.type === "keydown" || e.type === "keyup") return keyOf(e);
   const t = e.target;
+  // a check box or radio with data-carry="checked": whether it is checked
+  // now ("true", "false"), as Reflex's checkedChange carries
+  if (t?.dataset?.carry === "checked") return t.checked ? "true" : "false";
   if (t && "value" in t) return String(t.value);
   return "";
 };
@@ -210,6 +213,12 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       }
       case "QPlace":
         return F(location.origin) + F(location.pathname) + F(location.search) + F(location.hash);
+      case "QSvgPt": {
+        const e = q1(q.sel), m = e?.getScreenCTM?.();
+        if (!m || !ev || typeof ev.clientX !== "number") return F(0) + N(0) + N(0);
+        const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+        return F(1) + N(p.x) + N(p.y);
+      }
     }
     return "";
   };
@@ -349,7 +358,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
-    } else if (fx.$ === "Fetch" || fx.$ === "Form") {
+    } else if (fx.$ === "Fetch" || fx.$ === "Form" || fx.$ === "Forms") {
       // the app's own headers, and its answer whatever the status: fields
       // status and body (Web.bend's reply reads them); 0 when none came.
       // A Form's body is a FormData (the browser writes its Content-Type):
@@ -364,12 +373,17 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         }
       });
       const opts = { method: fx.method, credentials: "same-origin", headers };
-      if (fx.$ === "Form") {
-        const f = q1(fx.sel)?.files?.[0];
-        if (!f) return answer(fx.tag, F(0) + F("no file"));
+      if (fx.$ === "Form" || fx.$ === "Forms") {
+        const fs = [...(q1(fx.sel)?.files ?? [])];
+        if (!fs.length) return answer(fx.tag, F(0) + F("no file"));
         const fd = new FormData();
         each(fx.fields, (h) => fd.append(h.name, h.$ !== "FromCookie" ? h.value : (cookie(h.cookie) ?? "")));
-        fd.append(fx.part, f, f.name);
+        if (fx.$ === "Form") fd.append(fx.part, fs[0], fs[0].name);
+        else {
+          const lead = fx.first !== "";
+          if (lead) fd.append(fx.first, fs[0], fs[0].name);
+          fs.slice(lead ? 1 : 0).forEach((f, k) => fd.append(fx.rest + k, f, f.name));
+        }
         opts.body = fd;
       } else if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
       const told = (status, text) => fire(fx.tag, F(status) + F(text));
@@ -377,6 +391,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         (a) => a.text().then((t) => told(a.status, t), (e) => told(0, String(e))),
         (e) => told(0, String(e)),
       );
+    } else if (fx.$ === "Download") {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([fx.text], { type: fx.kind }));
+      a.download = fx.name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
     } else if (fx.$ === "After") {
       setTimeout(() => fire(fx.tag, ""), fx.ms);
     } else if (fx.$ === "FocusId") {
@@ -496,6 +517,8 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       if (!e) return;
       const was = e[fx.name];
       e[fx.name] = typeof was === "boolean" ? fx.value === "true" : typeof was === "number" ? Number(fx.value) : fx.value;
+    } else if (fx.$ === "SetAttr") {
+      for (const e of qa(fx.sel)) e.setAttribute(fx.name, fx.value);
     } else if (fx.$ === "Caret") {
       const n = fx.before.length;
       try {

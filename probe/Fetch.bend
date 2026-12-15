@@ -10,7 +10,12 @@ import ../Web.bend as W
 # nope's, which no cookie names, so no such header goes. Then a Form: two
 # fields (one a cookie's) and the file chosen in #pick (the probe chooses
 # it), the server saying what parts it was sent; and one whose input
-# (#none) has no file chosen, which sends nothing.
+# (#none) has no file chosen, which sends nothing. Then Forms: every file
+# chosen in #many (three), the first under its own part (lead) and the
+# rest after it (more0, more1); and again with no first part, all of them
+# under f0, f1, f2. Each answer sends the next request (after).
+#
+# Download (#dl): a text offered as a file to save, its name and type.
 
 type S is Data:
   S{+said: String}
@@ -30,31 +35,58 @@ def form() -> W.Effect:
 def unchosen() -> W.Effect:
   W.Form{"unchosen", "POST", "/form", [], [W.Header{"name", "x"}], "installer", "#none"}
 
+def forms() -> W.Effect:
+  W.Forms{"forms", "POST", "/form", [], [W.Header{"name", "x"}], "lead", "more", "#many"}
+
+def forms0() -> W.Effect:
+  W.Forms{"forms0", "POST", "/form", [], [], "", "f", "#many"}
+
+def download() -> W.Effect:
+  W.Download{"fit-1.csv", "text/csv", "x,y\n1,ü😀\n"}
+
 def told(+tag: String, r: W.Reply) -> String:
   match r:
     case W.Reply{+st, b}:
       tag ++ " " ++ U32.show(st) ++ " " ++ Bool.pick(String, W.reply.ok(W.Reply{st, ""}), "ok", "not ok") ++ " " ++ b ++ ";"
 
-def upd(go: Bool, ech: Bool, mis: Bool, frm: Bool, unc: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
-  match go ech mis frm unc:
+# what an answer sends next
+def after.go(e: Bool, m: Bool, f: Bool, u: Bool, s: Bool) -> List<&2, W.Effect>:
+  match e m f u s:
     case True{} _ _ _ _:
-      (S{x}, W.Keep{[echo()]})
+      [missing()]
     case False{} True{} _ _ _:
-      (S{x ++ told(tag, W.reply(v))}, W.Draw{[missing()]})
+      [form()]
     case False{} False{} True{} _ _:
-      (S{x ++ told(tag, W.reply(v))}, W.Draw{[form()]})
+      [unchosen()]
     case False{} False{} False{} True{} _:
-      (S{x ++ told(tag, W.reply(v))}, W.Draw{[unchosen()]})
+      [forms()]
     case False{} False{} False{} False{} True{}:
-      (S{x ++ told(tag, W.reply(v))}, W.Draw{[]})
+      [forms0()]
     case False{} False{} False{} False{} False{}:
+      []
+
+def after(+tag: String) -> List<&2, W.Effect>:
+  after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"))
+
+def answered(+tag: String) -> Bool:
+  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0")
+
+def upd(go: Bool, dl: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
+  match go dl ans:
+    case True{} _ _:
+      (S{x}, W.Keep{[echo()]})
+    case False{} True{} _:
+      (S{x}, W.Keep{[download()]})
+    case False{} False{} True{}:
+      (S{x ++ told(tag, W.reply(v))}, W.Draw{after(tag)})
+    case False{} False{} False{}:
       # the first step (start) draws: a Keep then would leave the page blank
       (S{x}, W.Draw{[]})
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
     case S{+x} W.Input{at, +tag, +v}:
-      upd(String.eq(tag, "go"), String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), x, tag, v)
+      upd(String.eq(tag, "go"), String.eq(tag, "dl"), answered(tag), x, tag, v)
 
 def view(s: S) -> W.Html:
   match s:
@@ -62,6 +94,8 @@ def view(s: S) -> W.Html:
       W.el("div", [], [W.el("button", [W.Prop{"id", "go"}, W.On{"click", "go"}], [W.text("go")]),
                        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "pick"}], []),
                        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "none"}], []),
+                       W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "many"}, W.Prop{"multiple", "true"}], []),
+                       W.el("button", [W.Prop{"id", "dl"}, W.On{"click", "dl"}], [W.text("download")]),
                        W.el("p", [W.Prop{"id", "said"}], [W.text(x)])])
 
 def step(s: S, i: W.Input) -> S & W.Out:
