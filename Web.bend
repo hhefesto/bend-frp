@@ -193,6 +193,13 @@ type Effect is Data:
   SetStyle{+sel: String, +name: String, +value: String}
   SetProp{+sel: String, +name: String, +value: String}
   SetAttr{+sel: String, +name: String, +value: String}
+  # Every form field inside the elements sel matches but the one with the
+  # caret set back to what the view says: a box's text, a check box's
+  # check, a select's choice, as a view built again would have them (a
+  # field the user changed and the app did not take shows the app's again;
+  # the field being typed in keeps its text). A field the view gives no
+  # value or check is left alone.
+  Resync{+sel: String}
   Caret{+sel: String, +before: String}
   Click{+sel: String}
   # In the first box sel matches (an input, a textarea), its text from from

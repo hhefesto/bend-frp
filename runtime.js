@@ -517,6 +517,16 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       if (!e) return;
       const was = e[fx.name];
       e[fx.name] = typeof was === "boolean" ? fx.value === "true" : typeof was === "number" ? Number(fx.value) : fx.value;
+    } else if (fx.$ === "Resync") {
+      // what the view gave each field last (setAttrs keeps it in __attrs)
+      for (const root of qa(fx.sel))
+        for (const e of root.querySelectorAll("input, select, textarea")) {
+          if (e === document.activeElement || !e.__attrs) continue;
+          const want = e.__attrs;
+          if (e.type === "checkbox" || e.type === "radio") {
+            if (want.has("checked")) e.checked = want.get("checked") !== "" && want.get("checked") !== "false";
+          } else if (want.has("value") && e.value !== want.get("value")) e.value = want.get("value");
+        }
     } else if (fx.$ === "SetAttr") {
       for (const e of qa(fx.sel)) e.setAttribute(fx.name, fx.value);
     } else if (fx.$ === "Caret") {

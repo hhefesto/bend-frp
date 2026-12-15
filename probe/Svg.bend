@@ -15,6 +15,8 @@ import ../Web.bend as W
 # corner is at 10), in tenths; a check box's change, carrying whether it is
 # checked (data-carry="checked"); and SetAttr putting points on the
 # polyline #line, which the view does not write (so a redraw keeps them).
+# Resync: the fields in #form set back to what the view says, but the one
+# with the caret.
 
 type S is Data:
   S{+more: Bool, +said: String, +got: String}
@@ -47,15 +49,17 @@ def pt.show(gs: List<&2, W.Got>) -> String:
 def pt.qs() -> List<&2, W.Query>:
   [W.QSvgPt{"#pic"}]
 
-def upd.more(go: Bool, ins: Bool, typed: Bool, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
-  match go ins typed:
-    case True{} _ _:
+def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
+  match go ins typed rs:
+    case True{} _ _ _:
       (S{True{}, said, got}, W.Draw{[]})
-    case False{} True{} _:
+    case False{} True{} _ _:
       (S{more, said, got}, W.Draw{[W.Insert{"#box", 1, 4, "<b😀>", 2, 5}]})
-    case False{} False{} True{}:
+    case False{} False{} True{} _:
       (S{more, said ++ v ++ ";", got}, W.Draw{[]})
-    case False{} False{} False{}:
+    case False{} False{} False{} True{}:
+      (S{more, said, got}, W.Draw{[W.Resync{"#form"}]})
+    case False{} False{} False{} False{}:
       (S{more, said, got}, W.Draw{[]})
 
 def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
@@ -69,7 +73,7 @@ def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool,
     case False{} False{} False{} True{}:
       (S{more, said, got}, W.Draw{[W.SetAttr{"#line", "points", "1,2 3,4"}]})
     case False{} False{} False{} False{}:
-      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), more, said, got, v)
+      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), String.eq(tag, "resync"), more, said, got, v)
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
@@ -104,6 +108,13 @@ def view(s: S) -> W.Html:
         W.el("button", [W.Prop{"id", "insert"}, W.On{"click", "insert"}], [W.text("insert")]),
         W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "tick"}, W.Prop{"data-carry", "checked"}, W.On{"change", "ticked"}], []),
         W.el("button", [W.Prop{"id", "pts"}, W.On{"click", "pts"}], [W.text("points")]),
+        W.el("div", [W.Prop{"id", "form"}], [
+          W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept"}, W.Prop{"value", "v0"}], []),
+          W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "kept-on"}, W.Prop{"checked", "checked"}], []),
+          W.el("select", [W.Prop{"id", "kept-pick"}, W.Prop{"value", "b"}],
+            [W.el("option", [W.Prop{"value", "a"}], [W.text("a")]), W.el("option", [W.Prop{"value", "b"}, W.Prop{"selected", "selected"}], [W.text("b")])]),
+          W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept-caret"}, W.Prop{"value", "c0"}], [])]),
+        W.el("button", [W.Prop{"id", "resync"}, W.On{"click", "resync"}], [W.text("resync")]),
         W.el("p", [W.Prop{"id", "said"}], [W.text(x)]),
         W.el("p", [W.Prop{"id", "got"}], [W.text(g)])])
 

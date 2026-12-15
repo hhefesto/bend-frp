@@ -357,7 +357,7 @@ runs a window:
   The browser may change the name to suit its own rules (WebKit puts `_`
   for a space), so a name of letters, digits, `-`, `_` and `.` stays as
   given. probe/browser.mjs checks Forms, Download, the check box's carry,
-  `QSvgPt` and `SetAttr` in WebKit.
+  `QSvgPt`, `SetAttr` and `Resync` in WebKit.
 - A check box's or a radio's change carries whether it is checked now
   ("true", "false") when the element has `data-carry="checked"`, as
   reflex-dom's checkedChange does (otherwise its `value`, "on"): an app
@@ -436,6 +436,10 @@ types say what each does):
 - The view port and what the view leaves alone: `ScrollTo`, `ScrollBy`,
   `ScrollInto`, `SetVar`, `SetClass`, `Replay`, `SetStyle`, `SetProp`,
   `SetAttr` (an attribute that is no property: an SVG shape's `points`),
+  `Resync{sel}` (the form fields under sel, but the one with the caret,
+  set back to what the view says, as a view built again would have them:
+  a box the user changed that the app's state did not take shows the
+  state's again, which a redraw leaves alone as the view did not change),
   `Caret`, `Click`, `Reload`, `Confirm`.
 - A box's text edited as typing would edit it: `Insert{sel, from, to,
   text, start, end}` replaces the span from..to with text through

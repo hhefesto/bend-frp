@@ -5,7 +5,7 @@
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
 // again, files given to the page, and a step that throws told to the app;
 // Fetch, Form, Forms and Download (probe/fetch.html); SVG made in its
-// namespace, Insert, QSvgPt, a check box's data-carry and SetAttr
+// namespace, Insert, QSvgPt, a check box's data-carry, SetAttr and Resync
 // (probe/svg.html).
 //
 //   node probe/browser.mjs PLAYWRIGHT_CORE DIST FETCH_DIST SVG_DIST
@@ -191,6 +191,21 @@ try {
   await p.click("#tick");
   await p.waitForFunction(() => document.getElementById("got").textContent.split("tick").length === 4, null, { timeout: 5000 }).catch(() => {});
   want("set attr kept", await pts(), "1,2 3,4");
+  // Resync: the fields set back to what the view says, but the one with
+  // the caret (the click is the script's: the caret stays in #kept-caret)
+  await p.fill("#kept", "typed");
+  await p.uncheck("#kept-on");
+  await p.selectOption("#kept-pick", "a");
+  await p.fill("#kept-caret", "typed");
+  const fields = () => p.evaluate(() => ["kept", "kept-on", "kept-pick", "kept-caret"].map((i) => {
+    const e = document.getElementById(i);
+    return e.type === "checkbox" ? String(e.checked) : e.value;
+  }).join(" "));
+  want("resync before", await fields(), "typed false a typed");
+  await p.evaluate(() => document.getElementById("resync").click());
+  await p.waitForFunction(() => document.getElementById("kept").value === "v0", null, { timeout: 5000 }).catch(() => {});
+  r.resync = await fields();
+  want("resync", r.resync, "v0 true b typed");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {
