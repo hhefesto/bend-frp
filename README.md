@@ -328,7 +328,10 @@ runs a window:
   `host.rebuilt` then); an effect that throws is skipped. (Before, a throw
   ended the step half way: the state moved on, the DOM did not, the effects
   were lost, and every later step threw again.) `host.input(tag, value)`, if
-  there is one, sees every input as it is stepped (a test's trace).
+  there is one, sees every input as it is stepped (a test's trace), and
+  `host.timed(tag, step, diff, dom, effects)` how long each part of its step
+  took, in milliseconds: the step (the new state and view), the diff, the
+  DOM's edits and the effects (a profile; nothing is timed without it).
 - Requests: `Http{tag, method, url, body}` (a JSON body; the answer the
   body, or `tag:failed` when the status is not 2xx), and `Fetch{tag,
   method, url, headers, body}`, whose headers are the app's own (a session's
@@ -363,12 +366,21 @@ runs a window:
   The browser may change the name to suit its own rules (WebKit puts `_`
   for a space), so a name of letters, digits, `-`, `_` and `.` stays as
   given. probe/browser.mjs checks Forms, Parts, Download, `Clip`, the
-  check box's carry, `QSvgPt`, `QSvgAt`, `SvgPng`, `SetAttr` and `Resync`
-  in WebKit.
+  check box's carry, a file input's, `QSvgPt`, `QSvgAt`, `SvgPng`,
+  `SvgFile`, a select's value, `SetAttr` and `Resync` in WebKit.
 - `SvgPng{sel, name, scale}`: the SVG `sel` matches, as it shows, drawn on
   white at its viewBox's size times `scale` and offered as a PNG (a plot's
   "Export PNG"); an SVG with a foreignObject taints the canvas, and gives
   none.
+- `SvgFile{sel, name, scale}`: the SVG `sel` matches as a file that
+  stands alone (a figure's "Export SVG" and "Export PNG"): a copy with
+  what is hidden in it left out (`[visibility="hidden"]`, `.hidden`: a
+  view's pool of hidden elements is right on the page and wrong in a
+  file), the page's CSS rules that match inside it written into a
+  `<style>` of its own (its ink is in the page's stylesheet, which a file
+  cannot reach), on white paper, its viewBox's size as its width and
+  height; `scale` 0 offers that SVG (an XML header first), more a PNG of
+  it drawn at `scale` times that size.
 - `Clip{text}`: text put on the clipboard, as a page's "Copy" button
   puts it: through the Clipboard API in a secure context, else (a page
   served over plain http on a LAN) through a hidden textarea's copy
@@ -379,7 +391,13 @@ runs a window:
   ("true", "false") when the element has `data-carry="checked"`, as
   reflex-dom's checkedChange does (otherwise its `value`, "on"): an app
   whose box shows a document the server keeps sends what the user set,
-  not the flip of what the view last drew.
+  not the flip of what the view last drew. Any other `data-carry` is a
+  path of the element's properties, carried as text ("" when it is not
+  there): `data-carry="files.length"` on a file input carries how many
+  files it has chosen.
+- A select's `value` is set once its options are made (as reflex-dom's
+  selectElement sets it), so one that no option has chooses none
+  (`selectedIndex` -1, as the browser has it) rather than the first.
 - Effects (as reflex-dom's): `Http`, `Fetch` and `Form` requests, `After` timers,
   `FocusId` (the focus to an element; `Focus` before Bend 2.0.40's Base took
   that name), `Host`

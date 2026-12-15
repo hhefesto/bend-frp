@@ -26,7 +26,11 @@ const carried = (e) => {
   const t = e.target;
   // a check box or radio with data-carry="checked": whether it is checked
   // now ("true", "false"), as Reflex's checkedChange carries
-  if (t?.dataset?.carry === "checked") return t.checked ? "true" : "false";
+  const c = t?.dataset?.carry;
+  if (c === "checked") return t.checked ? "true" : "false";
+  // data-carry="a.b": that path of the element's properties ("files.length":
+  // how many files a file input has chosen), "" when it is not there
+  if (c) return String(c.split(".").reduce((o, k) => o?.[k], t) ?? "");
   if (t && "value" in t) return String(t.value);
   return "";
 };
@@ -308,6 +312,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       fail("the page was not redrawn", tag, e);
       return false;
     }
+    if (host.timed) clock.diffed = performance.now();
     try {
       node = walk(node, edit);
     } catch (e) {
@@ -316,6 +321,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     }
     return true;
   };
+
+  // when the input being stepped began, was stepped, diffed and drawn (read
+  // only when host.timed is there)
+  const clock = { start: 0, stepped: 0, diffed: 0, drawn: 0 };
 
   const fire = (tag, value, ev = null) => {
     queue.push({ input: input(tag, value), ev });
@@ -326,6 +335,8 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const { input: i, ev: e } = queue.shift();
         cur = e;
         host.input?.(i.tag, i.value);
+        const timed = host.timed;
+        if (timed) clock.start = clock.diffed = performance.now();
         let r;
         try {
           r = App.step(state, i);
@@ -333,11 +344,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
           fail("an input was dropped", i.tag, x);
           continue;
         }
+        if (timed) clock.stepped = clock.diffed = performance.now();
         state = r.fst;
         if (r.snd.$ !== "Same" && draw(r.snd.view, i.tag)) {
           view = r.snd.view;
           if (watches.size) rewatch();
         }
+        if (timed) clock.drawn = performance.now();
         each(r.snd.effects, (fx) => {
           try {
             perform(fx);
@@ -345,6 +358,12 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
             fail("an effect failed", fx.tag ?? fx.$, x);
           }
         });
+        if (timed) {
+          const end = performance.now();
+          try {
+            timed(i.tag, clock.stepped - clock.start, clock.diffed - clock.stepped, clock.drawn - clock.diffed, end - clock.drawn);
+          } catch (_) {}
+        }
       }
     } finally {
       busy = false;
@@ -453,6 +472,65 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
           a.click();
           setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
         }, "image/png");
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+    } else if (fx.$ === "SvgFile") {
+      const el = q1(fx.sel);
+      if (!el) return;
+      const vb = el.viewBox?.baseVal;
+      const w = (vb && vb.width) || el.clientWidth || 800, h = (vb && vb.height) || el.clientHeight || 500;
+      // a copy, what is hidden in it gone (a pool of hidden elements is
+      // right on a page and wrong in a file)
+      const fig = el.cloneNode(true);
+      for (const g of fig.querySelectorAll('[visibility="hidden"],.hidden')) g.parentNode?.removeChild(g);
+      // the page's rules that match in the copy (its ink is in the page's
+      // stylesheet, which a file, or an image of it, cannot reach)
+      let css = "";
+      for (const sh of document.styleSheets) {
+        let rs;
+        try {
+          rs = sh.cssRules;
+        } catch (_) {
+          continue;
+        }
+        if (!rs) continue;
+        for (const r of rs) {
+          if (!r.selectorText) continue;
+          try {
+            if (fig.querySelector(r.selectorText)) css += r.cssText + "\n";
+          } catch (_) {}
+        }
+      }
+      let s = fig.outerHTML;
+      if (s.indexOf("xmlns=") < 0) s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" ');
+      s = s.replace("<svg", '<svg width="' + w + '" height="' + h + '" ');
+      s = s.replace(">", "><style>" + css + '</style><rect x="0" y="0" width="' + w + '" height="' + h + '" fill="#ffffff"/>');
+      const save = (href, name) => {
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
+      };
+      if (!(fx.scale > 0)) {
+        save(URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', s], { type: "image/svg+xml" })), fx.name);
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
+      const img = new Image(), sc = fx.scale;
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = Math.round(w * sc);
+        c.height = Math.round(h * sc);
+        const x = c.getContext("2d");
+        x.fillStyle = "#ffffff";
+        x.fillRect(0, 0, c.width, c.height);
+        x.scale(sc, sc);
+        x.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => save(URL.createObjectURL(b), fx.name), "image/png");
       };
       img.onerror = () => URL.revokeObjectURL(url);
       img.src = url;
@@ -807,7 +885,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
     if (v.$ === "HRaw") {
       dom.innerHTML = v.html;
       if (dom.__graft.length) graft(dom);
-    } else each(v.kids, (k) => dom.appendChild(create(k, inside(dom))));
+    } else {
+      each(v.kids, (k) => dom.appendChild(create(k, inside(dom))));
+      // a select's value once its options are there (set before them, it
+      // chose nothing, and the first option came chosen): one that no
+      // option has chooses none, as reflex-dom's selectElement sets it
+      if (dom.localName === "select" && dom.__attrs?.has("value")) dom.value = dom.__attrs.get("value");
+    }
     return dom;
   };
 

@@ -5,8 +5,9 @@
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
 // again, files given to the page, and a step that throws told to the app;
 // Fetch, Form, Forms, Download and Clip (probe/fetch.html); SVG made in its
-// namespace, Insert, QSvgPt, a check box's data-carry, SetAttr and Resync
-// (probe/svg.html).
+// namespace, Insert, QSvgPt, a check box's data-carry, SvgPng, SvgFile, a
+// file input's data-carry="files.length", a select whose value no option
+// has, SetAttr and Resync (probe/svg.html).
 //
 //   node probe/browser.mjs PLAYWRIGHT_CORE DIST FETCH_DIST SVG_DIST
 //
@@ -205,6 +206,27 @@ try {
   const pb = readFileSync(await png.path());
   r.png = png.suggestedFilename() + " " + pb.subarray(1, 4).toString("latin1") + " " + pb.readUInt32BE(16) + "x" + pb.readUInt32BE(20);
   want("svg png", r.png, "pic.png PNG 40x40");
+  // SvgFile: #fig as a file that stands alone: the XML header, its
+  // viewBox's size, its namespace, the page's rule that matches in it (not
+  // the one that does not) and white paper; its hidden circle and .hidden
+  // rect left out. Then as a PNG at twice its viewBox
+  const [sf] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#svgfile")]);
+  const st = readFileSync(await sf.path(), "utf8");
+  r.svgFile = [sf.suggestedFilename(), st.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg width="20" height="20" '), st.includes('<style>.inked { fill: blue; }\n</style><rect x="0" y="0" width="20" height="20" fill="#ffffff"/>'), st.includes('xmlns="http://www.w3.org/2000/svg"'), st.includes('class="inked"'), !st.includes("<circle"), !st.includes('class="hidden"'), !st.includes("elsewhere")].join(" ");
+  want("svg file", r.svgFile, "fig.svg true true true true true true true");
+  const [sp] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#svgfilepng")]);
+  const sb = readFileSync(await sp.path());
+  r.svgFilePng = sp.suggestedFilename() + " " + sb.subarray(1, 4).toString("latin1") + " " + sb.readUInt32BE(16) + "x" + sb.readUInt32BE(20);
+  want("svg file png", r.svgFilePng, "fig.png PNG 40x40");
+  // a file input's change carries how many files it has chosen
+  // (data-carry="files.length"); a select whose value no option has
+  // chooses none
+  await p.setInputFiles("#files", [{ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("a") }, { name: "b.txt", mimeType: "text/plain", buffer: Buffer.from("b") }]);
+  await p.waitForFunction(() => document.getElementById("got").textContent.includes("files"), null, { timeout: 5000 }).catch(() => {});
+  r.files = (await txt("#got")).split(";").filter((x) => x.startsWith("files")).join(";");
+  want("files carried", r.files, "files 2");
+  r.nonePick = await p.$eval("#none-pick", (e) => e.selectedIndex + " " + JSON.stringify(e.value));
+  want("select none", r.nonePick, '-1 ""');
   // SetAttr: points on the polyline, kept through a redraw (a tick)
   await p.click("#pts");
   const pts = () => p.evaluate(() => document.getElementById("line").getAttribute("points"));

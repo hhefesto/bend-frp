@@ -59,7 +59,20 @@ def pt.show(gs: List<&2, W.Got>) -> String:
 def pt.qs() -> List<&2, W.Query>:
   [W.QSvgPt{"#pic"}, W.QSvgAt{"#pic"}]
 
-def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
+# the rest: png (SvgPng); files, a file input's change carrying how many
+# files it has chosen (data-carry="files.length"); svgfile and svgfilepng
+# (SvgFile: #fig as an SVG file, and as a PNG at twice its viewBox)
+def upd.rest.at(files: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
+  match files:
+    case True{}:
+      (S{more, said, got ++ "files " ++ v ++ ";"}, W.Draw{[]})
+    case False{}:
+      (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "png"), [W.SvgPng{"#plain", "pic.png", 2.0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfile"), [W.SvgFile{"#fig", "fig.svg", 0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfilepng"), [W.SvgFile{"#fig", "fig.png", 2}], [])))})
+
+def upd.rest(+tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
+  upd.rest.at(String.eq(tag, "files"), tag, more, said, got, v)
+
+def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match go ins typed rs:
     case True{} _ _ _:
       (S{True{}, said, got}, W.Draw{[]})
@@ -70,7 +83,7 @@ def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +more: Bool, +said: Str
     case False{} False{} False{} True{}:
       (S{more, said, got}, W.Draw{[W.Resync{"#form"}]})
     case False{} False{} False{} False{}:
-      (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(v, "png:"), [W.SvgPng{"#plain", "pic.png", 2.0}], [])})
+      upd.rest(tag, more, said, got, v)
 
 def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match start pt tick pts:
@@ -83,7 +96,7 @@ def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool,
     case False{} False{} False{} True{}:
       (S{more, said, got}, W.Draw{[W.SetAttr{"#line", "points", "1,2 3,4"}]})
     case False{} False{} False{} False{}:
-      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), String.eq(tag, "resync"), more, said, got, Bool.pick(String, String.eq(tag, "png"), "png:", v))
+      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), String.eq(tag, "resync"), tag, more, said, got, v)
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
@@ -122,6 +135,18 @@ def view(s: S) -> W.Html:
         W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "tick"}, W.Prop{"data-carry", "checked"}, W.On{"change", "ticked"}], []),
         W.el("button", [W.Prop{"id", "pts"}, W.On{"click", "pts"}], [W.text("points")]),
         W.el("button", [W.Prop{"id", "png"}, W.On{"click", "png"}], [W.text("png")]),
+        # a figure to export (SvgFile): its ink in the page's stylesheet
+        # (svg.html's), a hidden circle and a .hidden rect left out
+        W.el("svg", [W.Prop{"id", "fig"}, W.Prop{"viewBox", "0 0 20 20"}],
+          [W.el("rect", [W.Prop{"class", "inked"}, W.Prop{"width", "10"}, W.Prop{"height", "10"}], []),
+           W.el("circle", [W.Prop{"cx", "5"}, W.Prop{"cy", "5"}, W.Prop{"r", "2"}, W.Prop{"visibility", "hidden"}], []),
+           W.el("rect", [W.Prop{"class", "hidden"}, W.Prop{"width", "4"}, W.Prop{"height", "4"}], [])]),
+        W.el("button", [W.Prop{"id", "svgfile"}, W.On{"click", "svgfile"}], [W.text("svg file")]),
+        W.el("button", [W.Prop{"id", "svgfilepng"}, W.On{"click", "svgfilepng"}], [W.text("svg file as png")]),
+        # a file input that tells how many files it has chosen
+        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "files"}, W.Prop{"multiple", ""}, W.Prop{"data-carry", "files.length"}, W.On{"change", "files"}], []),
+        # a select whose value no option has: none chosen
+        W.el("select", [W.Prop{"id", "none-pick"}, W.Prop{"value", "z"}], [W.el("option", [W.Prop{"value", "a"}], [W.text("a")]), W.el("option", [W.Prop{"value", "b"}], [W.text("b")])]),
         W.el("div", [W.Prop{"id", "form"}], [
           W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept"}, W.Prop{"value", "v0"}], []),
           W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "kept-on"}, W.Prop{"checked", "checked"}], []),

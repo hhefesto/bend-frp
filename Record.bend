@@ -107,8 +107,13 @@ def rec.records(rs: List<&2, rec.Record>) -> List<&2, String>:
     case Con{r, t}:
       List.append(&2, String, rec.record(r), rec.records(t))
 
-# a module: its imports (lines as they are), a line saying who wrote it,
-# then each record (one that a later one's fields name comes first)
-def rec.source(heads: List<&2, String>, rs: List<&2, rec.Record>) -> String:
+# a module: its imports (lines as they are), a line saying which program
+# wrote it (writer), then each record (one that a later one's fields name
+# comes first)
+def rec.source.by(+writer: String, heads: List<&2, String>, rs: List<&2, rec.Record>) -> String:
   String.join(List.append(&2, String, heads,
-    List.append(&2, String, ["", "# Written by StateGen.bend (bend-frp's Record.bend): a getter and a setter for each field."], rec.records(rs))), "\n")
+    List.append(&2, String, ["", "# Written by " ++ writer ++ " (bend-frp's Record.bend): a getter and a setter for each field."], rec.records(rs))), "\n")
+
+# the same, written by StateGen.bend (a page's state)
+def rec.source(heads: List<&2, String>, rs: List<&2, rec.Record>) -> String:
+  rec.source.by("StateGen.bend", heads, rs)

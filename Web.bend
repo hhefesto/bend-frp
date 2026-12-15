@@ -138,6 +138,14 @@ type Effect is Data:
   # named name; nothing when none matches or it cannot be drawn (an SVG
   # with HTML inside, a foreignObject, taints the canvas: no PNG).
   SvgPng{+sel: String, +name: String, +scale: F32}
+  # The first SVG element sel matches as a file that stands alone (a
+  # figure's export): a copy of it with what is hidden in it left out
+  # ([visibility="hidden"], .hidden), the page's CSS rules that match
+  # inside it written into a <style> of its own, on white paper, its
+  # viewBox's size (else its own) as its width and height; scale 0: that
+  # SVG, an XML header first, offered as name; else a PNG of it drawn at
+  # scale times that size. Nothing when none matches.
+  SvgFile{+sel: String, +name: String, +scale: U32}
   # This text to the clipboard, as a page's "Copy" button puts it there:
   # through the Clipboard API in a secure context, else (a page served
   # over plain http on a LAN) through a hidden textarea's copy command.
