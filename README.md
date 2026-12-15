@@ -356,8 +356,14 @@ runs a window:
   save (a CSV, an exported SVG), as a page's download link to a blob is.
   The browser may change the name to suit its own rules (WebKit puts `_`
   for a space), so a name of letters, digits, `-`, `_` and `.` stays as
-  given. probe/browser.mjs checks Forms, Download, the check box's carry,
-  `QSvgPt`, `SetAttr` and `Resync` in WebKit.
+  given. probe/browser.mjs checks Forms, Download, `Clip`, the check box's
+  carry, `QSvgPt`, `SetAttr` and `Resync` in WebKit.
+- `Clip{text}`: text put on the clipboard, as a page's "Copy" button
+  puts it: through the Clipboard API in a secure context, else (a page
+  served over plain http on a LAN) through a hidden textarea's copy
+  command. Sent from a click's step, which runs while the browser still
+  dispatches the click, as a browser asks of a page that writes the
+  clipboard.
 - A check box's or a radio's change carries whether it is checked now
   ("true", "false") when the element has `data-carry="checked"`, as
   reflex-dom's checkedChange does (otherwise its `value`, "on"): an app

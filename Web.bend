@@ -118,6 +118,12 @@ type Effect is Data:
   # ("text/csv", "image/svg+xml"): what a page's "Download" link to text it
   # made does.
   Download{+name: String, +kind: String, +text: String}
+  # This text to the clipboard, as a page's "Copy" button puts it there:
+  # through the Clipboard API in a secure context, else (a page served
+  # over plain http on a LAN) through a hidden textarea's copy command.
+  # Sent from a click's step, which runs while the browser dispatches the
+  # click, as a browser asks of a page that writes the clipboard.
+  Clip{+text: String}
   # An Input with this tag after ms milliseconds.
   After{+tag: String, +ms: U32}
   # The keyboard's focus to the element with this id. (Not Focus: Bend

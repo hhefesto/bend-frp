@@ -4,7 +4,7 @@
 // by a decision made in Bend while the event is dispatched, a Keep (no
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
 // again, files given to the page, and a step that throws told to the app;
-// Fetch, Form, Forms and Download (probe/fetch.html); SVG made in its
+// Fetch, Form, Forms, Download and Clip (probe/fetch.html); SVG made in its
 // namespace, Insert, QSvgPt, a check box's data-carry, SetAttr and Resync
 // (probe/svg.html).
 //
@@ -151,6 +151,20 @@ try {
   const [d] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#dl")]);
   r.download = d.suggestedFilename() + "|" + readFileSync(await d.path(), "utf8");
   want("download", r.download, "fit-1.csv|x,y\n1,ü😀\n");
+  // Clip: the text to the clipboard, through the Clipboard API in a secure
+  // context (this page's, on 127.0.0.1), else through a hidden textarea's
+  // copy command; each recorded here, as headless WebKit's clipboard is
+  // not read back
+  await p.evaluate(() => {
+    window.__clip = [];
+    navigator.clipboard.writeText = (t) => (window.__clip.push("api:" + t), Promise.resolve());
+    document.execCommand = (c) => (window.__clip.push(c + ":" + document.activeElement.value), true);
+  });
+  await p.click("#clip");
+  await p.evaluate(() => Object.defineProperty(window, "isSecureContext", { value: false }));
+  await p.click("#clip");
+  r.clip = await p.evaluate(() => window.__clip.join("|") + "|" + document.querySelectorAll("textarea").length);
+  want("clip", r.clip, "api:citation ü😀\nline 2|copy:citation ü😀\nline 2|0");
 
   // SVG: each element's namespace (s: SVG's, h: HTML's), as first drawn,
   // then with an element added inside the svg and one made again in place

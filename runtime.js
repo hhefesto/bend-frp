@@ -398,6 +398,20 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       document.body.appendChild(a);
       a.click();
       setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
+    } else if (fx.$ === "Clip") {
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(fx.text).catch(() => {});
+      else {
+        const a = document.createElement("textarea");
+        a.value = fx.text;
+        a.style.position = "fixed";
+        a.style.opacity = "0";
+        document.body.appendChild(a);
+        a.select();
+        try {
+          document.execCommand("copy");
+        } catch (_) {}
+        a.remove();
+      }
     } else if (fx.$ === "After") {
       setTimeout(() => fire(fx.tag, ""), fx.ms);
     } else if (fx.$ === "FocusId") {
