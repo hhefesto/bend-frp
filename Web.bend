@@ -89,6 +89,14 @@ type Header is Data:
   Header{+name: String, +value: String}
   FromCookie{+name: String, +cookie: String}
 
+# The files of a Parts form: the first file the first element sel matches
+# has chosen, as the part name (OneFile); or every file it has chosen, in
+# the order chosen, each as name and its place (name0, name1, ...:
+# EachFile). An input with none chosen adds nothing.
+type Part is Data:
+  OneFile{+name: String, +sel: String}
+  EachFile{+name: String, +sel: String}
+
 # What the app asks of the world: each answer comes back as an Input.
 type Effect is Data:
   # A request. The answer is Input{tag, the body}; tag ++ ":failed" when it did
@@ -114,6 +122,13 @@ type Effect is Data:
   # place from 0. Answered as a Form is (status 0, "no file", when none is
   # chosen).
   Forms{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +fields: List<&2, Header>, +first: String, +rest: String, +sel: String}
+  # A form of the files several file inputs have chosen, the fields first
+  # and then each Part's files in the order given (a list file, a
+  # spectrum's data files, an optional one), as reflex-dom's postForms of
+  # one map of files from several inputs. Answered as a Fetch is; it is
+  # sent whatever is chosen (the app asks QProp{sel, "value"} first when
+  # a file is required: "" for none).
+  Parts{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +fields: List<&2, Header>, +parts: List<&2, Part>}
   # This text offered as a file to save, under this name and type
   # ("text/csv", "image/svg+xml"): what a page's "Download" link to text it
   # made does.

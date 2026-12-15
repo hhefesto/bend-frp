@@ -358,7 +358,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
-    } else if (fx.$ === "Fetch" || fx.$ === "Form" || fx.$ === "Forms") {
+    } else if (fx.$ === "Fetch" || fx.$ === "Form" || fx.$ === "Forms" || fx.$ === "Parts") {
       // the app's own headers, and its answer whatever the status: fields
       // status and body (Web.bend's reply reads them); 0 when none came.
       // A Form's body is a FormData (the browser writes its Content-Type):
@@ -384,6 +384,18 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
           if (lead) fd.append(fx.first, fs[0], fs[0].name);
           fs.slice(lead ? 1 : 0).forEach((f, k) => fd.append(fx.rest + k, f, f.name));
         }
+        opts.body = fd;
+      } else if (fx.$ === "Parts") {
+        // the fields, then each part's files: the first chosen (OneFile)
+        // or every one, numbered (EachFile); none chosen adds nothing
+        const fd = new FormData();
+        each(fx.fields, (h) => fd.append(h.name, h.$ !== "FromCookie" ? h.value : (cookie(h.cookie) ?? "")));
+        each(fx.parts, (p) => {
+          const fs = [...(q1(p.sel)?.files ?? [])];
+          if (p.$ === "OneFile") {
+            if (fs.length) fd.append(p.name, fs[0], fs[0].name);
+          } else fs.forEach((f, k) => fd.append(p.name + k, f, f.name));
+        });
         opts.body = fd;
       } else if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
       const told = (status, text) => fire(fx.tag, F(status) + F(text));

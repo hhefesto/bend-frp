@@ -141,12 +141,13 @@ try {
     { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from("C") },
   ]);
   await p.click("#go");
-  await p.waitForFunction(() => document.getElementById("said").textContent.includes("forms0"), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("parts"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
   want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
     + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;"
     + "forms 201 ok multipart/form-data|-|name=x,lead(a.txt text/plain)=A,more0(b.txt text/plain)=B,more1(c.csv text/csv)=C;"
-    + "forms0 201 ok multipart/form-data|-|f0(a.txt text/plain)=A,f1(b.txt text/plain)=B,f2(c.csv text/csv)=C;");
+    + "forms0 201 ok multipart/form-data|-|f0(a.txt text/plain)=A,f1(b.txt text/plain)=B,f2(c.csv text/csv)=C;"
+    + "parts 201 ok multipart/form-data|-|load=1,list(a.zip application/zip)=PK!,data0(a.txt text/plain)=A,data1(b.txt text/plain)=B,data2(c.csv text/csv)=C;");
   // Download: the text offered as a file, under its name
   const [d] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#dl")]);
   r.download = d.suggestedFilename() + "|" + readFileSync(await d.path(), "utf8");

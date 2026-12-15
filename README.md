@@ -351,13 +351,19 @@ runs a window:
   has chosen, in the order chosen: the first as the part `first`, each one
   after it as `rest` and its place among those (`rest0`, `rest1`, ...; with
   `first` "", all of them so, from 0), as reflex-dom's postForms of one
-  map does.
+  map does. `Parts{tag, method, url, headers, fields, parts}` sends the
+  files of several file inputs as one form: the fields, then each
+  `W.Part` in order, `OneFile{name, sel}` the first file `sel` has chosen
+  as the part `name`, `EachFile{name, sel}` every one, numbered (`name0`,
+  `name1`, ...); an input with none chosen adds nothing (an app that
+  needs a file asks `QProp{sel, "value"}` first: "" for none). It is the
+  form of a list file, its data files and an optional shifts file.
 - `Download{name, kind, text}`: text the app made offered as a file to
   save (a CSV, an exported SVG), as a page's download link to a blob is.
   The browser may change the name to suit its own rules (WebKit puts `_`
   for a space), so a name of letters, digits, `-`, `_` and `.` stays as
-  given. probe/browser.mjs checks Forms, Download, `Clip`, the check box's
-  carry, `QSvgPt`, `SetAttr` and `Resync` in WebKit.
+  given. probe/browser.mjs checks Forms, Parts, Download, `Clip`, the
+  check box's carry, `QSvgPt`, `SetAttr` and `Resync` in WebKit.
 - `Clip{text}`: text put on the clipboard, as a page's "Copy" button
   puts it: through the Clipboard API in a secure context, else (a page
   served over plain http on a LAN) through a hidden textarea's copy

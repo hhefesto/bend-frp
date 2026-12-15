@@ -13,7 +13,9 @@ import ../Web.bend as W
 # (#none) has no file chosen, which sends nothing. Then Forms: every file
 # chosen in #many (three), the first under its own part (lead) and the
 # rest after it (more0, more1); and again with no first part, all of them
-# under f0, f1, f2. Each answer sends the next request (after).
+# under f0, f1, f2. Then Parts: a field, #pick's file as list, #many's
+# three as data0, data1, data2, and #none's (none chosen: nothing). Each
+# answer sends the next request (after).
 #
 # Download (#dl): a text offered as a file to save, its name and type.
 # Clip (#clip): a text to the clipboard.
@@ -42,6 +44,9 @@ def forms() -> W.Effect:
 def forms0() -> W.Effect:
   W.Forms{"forms0", "POST", "/form", [], [], "", "f", "#many"}
 
+def parts() -> W.Effect:
+  W.Parts{"parts", "POST", "/form", [], [W.Header{"load", "1"}], [W.OneFile{"list", "#pick"}, W.EachFile{"data", "#many"}, W.OneFile{"shifts", "#none"}]}
+
 def download() -> W.Effect:
   W.Download{"fit-1.csv", "text/csv", "x,y\n1,ü😀\n"}
 
@@ -54,26 +59,28 @@ def told(+tag: String, r: W.Reply) -> String:
       tag ++ " " ++ U32.show(st) ++ " " ++ Bool.pick(String, W.reply.ok(W.Reply{st, ""}), "ok", "not ok") ++ " " ++ b ++ ";"
 
 # what an answer sends next
-def after.go(e: Bool, m: Bool, f: Bool, u: Bool, s: Bool) -> List<&2, W.Effect>:
-  match e m f u s:
-    case True{} _ _ _ _:
+def after.go(e: Bool, m: Bool, f: Bool, u: Bool, s: Bool, z: Bool) -> List<&2, W.Effect>:
+  match e m f u s z:
+    case True{} _ _ _ _ _:
       [missing()]
-    case False{} True{} _ _ _:
+    case False{} True{} _ _ _ _:
       [form()]
-    case False{} False{} True{} _ _:
+    case False{} False{} True{} _ _ _:
       [unchosen()]
-    case False{} False{} False{} True{} _:
+    case False{} False{} False{} True{} _ _:
       [forms()]
-    case False{} False{} False{} False{} True{}:
+    case False{} False{} False{} False{} True{} _:
       [forms0()]
-    case False{} False{} False{} False{} False{}:
+    case False{} False{} False{} False{} False{} True{}:
+      [parts()]
+    case False{} False{} False{} False{} False{} False{}:
       []
 
 def after(+tag: String) -> List<&2, W.Effect>:
-  after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"))
+  after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"))
 
 def answered(+tag: String) -> Bool:
-  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0")
+  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts")
 
 def upd(go: Bool, dl: Bool, cl: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
   match go dl cl ans:
