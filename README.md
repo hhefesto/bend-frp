@@ -363,7 +363,12 @@ runs a window:
   The browser may change the name to suit its own rules (WebKit puts `_`
   for a space), so a name of letters, digits, `-`, `_` and `.` stays as
   given. probe/browser.mjs checks Forms, Parts, Download, `Clip`, the
-  check box's carry, `QSvgPt`, `SetAttr` and `Resync` in WebKit.
+  check box's carry, `QSvgPt`, `QSvgAt`, `SvgPng`, `SetAttr` and `Resync`
+  in WebKit.
+- `SvgPng{sel, name, scale}`: the SVG `sel` matches, as it shows, drawn on
+  white at its viewBox's size times `scale` and offered as a PNG (a plot's
+  "Export PNG"); an SVG with a foreignObject taints the canvas, and gives
+  none.
 - `Clip{text}`: text put on the clipboard, as a page's "Copy" button
   puts it: through the Clipboard API in a secure context, else (a page
   served over plain http on a LAN) through a hidden textarea's copy
@@ -437,7 +442,9 @@ types say what each does):
   `QTarget{sel, attr}`, `QFiles`, `QData{kind}`, and `QSvgPt{sel}`: the
   pointer in the user units of an SVG, through the inverse of its screen
   transform, so a plot's viewBox, its scaling and letterboxing, are
-  undone); `frame` coalesces a burst
+  undone; `QSvgAt{sel}` the same point through the svg's own SVGPoint, as
+  texts JavaScript wrote, not rounded, for an app that reads them as
+  Doubles); `frame` coalesces a burst
   (a scroll) to one input a display frame. `Observe{tag, WResize | WNear,
   sel, queries}`: ResizeObserver and IntersectionObserver, bound again to
   the nodes a redraw makes. `Frame{tag}`: the next display frame.

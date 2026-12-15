@@ -219,6 +219,18 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
         return F(1) + N(p.x) + N(p.y);
       }
+      case "QSvgAt": {
+        const e = q1(q.sel), m = e?.getScreenCTM?.();
+        if (!m || !ev || typeof ev.clientX !== "number") return F(0) + F(0) + F(0);
+        let p;
+        if (typeof e.createSVGPoint === "function") {
+          p = e.createSVGPoint();
+          p.x = ev.clientX;
+          p.y = ev.clientY;
+          p = p.matrixTransform(m.inverse());
+        } else p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+        return F(1) + F(p.x) + F(p.y);
+      }
     }
     return "";
   };
@@ -410,6 +422,40 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       document.body.appendChild(a);
       a.click();
       setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
+    } else if (fx.$ === "SvgPng") {
+      const el = q1(fx.sel);
+      if (!el) return;
+      const vb = el.viewBox?.baseVal;
+      const w = (vb && vb.width) || el.clientWidth || 800, h = (vb && vb.height) || el.clientHeight || 500;
+      // a copy at that size (its own width and height, if any, replaced),
+      // written as XML (an SVG's namespace said)
+      const k = el.cloneNode(true);
+      k.setAttribute("width", w);
+      k.setAttribute("height", h);
+      const s = new XMLSerializer().serializeToString(k);
+      const url = URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
+      const img = new Image(), sc = fx.scale;
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = w * sc;
+        c.height = h * sc;
+        const x = c.getContext("2d");
+        x.fillStyle = "#fff";
+        x.fillRect(0, 0, c.width, c.height);
+        x.scale(sc, sc);
+        x.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(b);
+          a.download = fx.name;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 0);
+        }, "image/png");
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
     } else if (fx.$ === "Clip") {
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(fx.text).catch(() => {});
       else {

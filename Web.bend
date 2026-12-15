@@ -133,6 +133,11 @@ type Effect is Data:
   # ("text/csv", "image/svg+xml"): what a page's "Download" link to text it
   # made does.
   Download{+name: String, +kind: String, +text: String}
+  # The first SVG element sel matches, as it shows, drawn on white at its
+  # viewBox's size (else its own) times scale and offered as a PNG file
+  # named name; nothing when none matches or it cannot be drawn (an SVG
+  # with HTML inside, a foreignObject, taints the canvas: no PNG).
+  SvgPng{+sel: String, +name: String, +scale: F32}
   # This text to the clipboard, as a page's "Copy" button puts it there:
   # through the Clipboard API in a secure context, else (a page served
   # over plain http on a LAN) through a hidden textarea's copy command.
@@ -302,6 +307,13 @@ type Query is Data:
   # transform (its viewBox, its scale and letterboxing, a CSS transform):
   # found, x, y: rd.svgpt
   QSvgPt{+sel: String}
+  # the same point, through an SVGPoint of the svg's own (createSVGPoint,
+  # as reflex-dom's and ghcjs-dom's clients take it; else a DOMPoint), and
+  # not rounded: x and y as JavaScript writes the numbers (the shortest
+  # digits that read back to the same Double), for an app to read as
+  # Doubles where a gesture's point must be the one another client gets:
+  # found, x, y: rd.svgat
+  QSvgAt{+sel: String}
 
 # Where a Listen listens.
 type Src is Data:
@@ -1028,6 +1040,16 @@ def rd.place(fs: List<&2, String>) -> Place & List<&2, String>:
 type SvgPt is Data:
   SvgPt{+found: Bool, +x: F32, +y: F32}
 
+type SvgAt is Data:
+  SvgAt{+found: Bool, +x: String, +y: String}
+
+def rd.svgat(fs: List<&2, String>) -> SvgAt & List<&2, String>:
+  match fs:
+    case Con{+f, Con{+x, Con{+y, r}}}:
+      (SvgAt{flag(f), x, y}, r)
+    case r:
+      (SvgAt{False{}, "0", "0"}, [])
+
 def rd.svgpt(fs: List<&2, String>) -> SvgPt & List<&2, String>:
   match fs:
     case Con{+f, Con{+x, Con{+y, r}}}:
@@ -1050,6 +1072,7 @@ type Got is Data:
   ALocal{+local: Local}
   APlace{+place: Place}
   ASvgPt{+pt: SvgPt}
+  ASvgAt{+at: SvgAt}
 
 def got.win(p: Win & List<&2, String>) -> Got & List<&2, String>:
   (w, r) = p
@@ -1095,6 +1118,10 @@ def got.svgpt(p: SvgPt & List<&2, String>) -> Got & List<&2, String>:
   (v, r) = p
   (ASvgPt{v}, r)
 
+def got.svgat(p: SvgAt & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (ASvgAt{v}, r)
+
 def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
   match q:
     case QWin{}:
@@ -1123,6 +1150,8 @@ def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
       got.place(rd.place(fs))
     case QSvgPt{s}:
       got.svgpt(rd.svgpt(fs))
+    case QSvgAt{s}:
+      got.svgat(rd.svgat(fs))
 
 # What is left to read, and the answers read (the last first).
 type Reading is Data:

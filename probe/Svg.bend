@@ -16,7 +16,8 @@ import ../Web.bend as W
 # checked (data-carry="checked"); and SetAttr putting points on the
 # polyline #line, which the view does not write (so a redraw keeps them).
 # Resync: the fields in #form set back to what the view says, but the one
-# with the caret.
+# with the caret. SvgPng (png): #plain as a PNG at twice its viewBox.
+# QSvgAt: the double click's point again, exact, as JavaScript writes it.
 
 type S is Data:
   S{+more: Bool, +said: String, +got: String}
@@ -32,22 +33,31 @@ def pt.of(p: W.SvgPt) -> String:
     case W.SvgPt{f, x, y}:
       Bool.pick(String, f, "found", "lost") ++ " " ++ tenths(x) ++ " " ++ tenths(y)
 
+def at.of(p: W.SvgAt) -> String:
+  match p:
+    case W.SvgAt{f, x, y}:
+      Bool.pick(String, f, "found", "lost") ++ " " ++ x ++ " " ++ y
+
 def pt.got(g: W.Got) -> String:
   match g:
     case W.ASvgPt{p}:
       pt.of(p)
+    case W.ASvgAt{p}:
+      "at " ++ at.of(p)
     case other:
       "other"
 
 def pt.show(gs: List<&2, W.Got>) -> String:
   match gs:
     case Con{g, rest}:
-      pt.got(g)
+      pt.got(g) ++ " " ++ pt.show(rest)
     case Nil{}:
       "none"
 
+# QSvgPt (rounded to thousandths, read as F32) and QSvgAt (as JavaScript
+# writes the numbers)
 def pt.qs() -> List<&2, W.Query>:
-  [W.QSvgPt{"#pic"}]
+  [W.QSvgPt{"#pic"}, W.QSvgAt{"#pic"}]
 
 def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match go ins typed rs:
@@ -60,7 +70,7 @@ def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +more: Bool, +said: Str
     case False{} False{} False{} True{}:
       (S{more, said, got}, W.Draw{[W.Resync{"#form"}]})
     case False{} False{} False{} False{}:
-      (S{more, said, got}, W.Draw{[]})
+      (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(v, "png:"), [W.SvgPng{"#plain", "pic.png", 2.0}], [])})
 
 def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match start pt tick pts:
@@ -73,7 +83,7 @@ def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool,
     case False{} False{} False{} True{}:
       (S{more, said, got}, W.Draw{[W.SetAttr{"#line", "points", "1,2 3,4"}]})
     case False{} False{} False{} False{}:
-      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), String.eq(tag, "resync"), more, said, got, v)
+      upd.more(String.eq(tag, "more"), String.eq(tag, "insert"), String.eq(tag, "typed"), String.eq(tag, "resync"), more, said, got, Bool.pick(String, String.eq(tag, "png"), "png:", v))
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
@@ -103,11 +113,15 @@ def view(s: S) -> W.Html:
         W.el("svg", [W.Prop{"id", "pic"}, W.Prop{"viewBox", "0 0 20 20"}, W.Prop{"width", "40"}, W.Prop{"height", "40"}],
           shapes(m)),
         W.el("p", [W.Prop{"id", "beside"}], [W.text("beside")]),
+        # an svg with no foreignObject (one with HTML inside taints the
+        # canvas it is drawn on, and the browser then gives no PNG)
+        W.el("svg", [W.Prop{"id", "plain"}, W.Prop{"viewBox", "0 0 20 20"}, W.Prop{"width", "30"}], [W.el("rect", [W.Prop{"width", "10"}, W.Prop{"height", "10"}, W.Prop{"fill", "red"}], [])]),
         W.el("button", [W.Prop{"id", "more"}, W.On{"click", "more"}], [W.text("more")]),
         W.el("textarea", [W.Prop{"id", "box"}, W.On{"input", "typed"}], []),
         W.el("button", [W.Prop{"id", "insert"}, W.On{"click", "insert"}], [W.text("insert")]),
         W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "tick"}, W.Prop{"data-carry", "checked"}, W.On{"change", "ticked"}], []),
         W.el("button", [W.Prop{"id", "pts"}, W.On{"click", "pts"}], [W.text("points")]),
+        W.el("button", [W.Prop{"id", "png"}, W.On{"click", "png"}], [W.text("png")]),
         W.el("div", [W.Prop{"id", "form"}], [
           W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept"}, W.Prop{"value", "v0"}], []),
           W.el("input", [W.Prop{"type", "checkbox"}, W.Prop{"id", "kept-on"}, W.Prop{"checked", "checked"}], []),

@@ -198,7 +198,13 @@ try {
   await p.click("#tick");
   await p.waitForFunction(() => document.getElementById("got").textContent.split("tick").length === 3, null, { timeout: 5000 }).catch(() => {});
   r.got = await txt("#got");
-  want("svg point, check box", r.got, "pt found 100 50;tick true;tick false;");
+  want("svg point, check box", r.got, "pt found 100 50 at found 10 5 none;tick true;tick false;");
+  // SvgPng: an svg drawn at twice its viewBox (20 x 20, whatever its width
+  // on the page), a PNG 40 x 40
+  const [png] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#png")]);
+  const pb = readFileSync(await png.path());
+  r.png = png.suggestedFilename() + " " + pb.subarray(1, 4).toString("latin1") + " " + pb.readUInt32BE(16) + "x" + pb.readUInt32BE(20);
+  want("svg png", r.png, "pic.png PNG 40x40");
   // SetAttr: points on the polyline, kept through a redraw (a tick)
   await p.click("#pts");
   const pts = () => p.evaluate(() => document.getElementById("line").getAttribute("points"));
