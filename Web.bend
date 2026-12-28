@@ -260,6 +260,10 @@ type Effect is Data:
   Open{+url: String}
   Reload{}
   Confirm{+tag: String, +text: String}
+  # Input{tag, value} made at once, stepped right after this input (within
+  # the same event, so a Prevent there still counts): a question of the
+  # page's own answering on the app's behalf, as a Confirm would.
+  Send{+tag: String, +value: String}
   # The page goes to url, as a link followed (location.assign): another
   # page, or a mailto: or tel: link the app wrote (a form sent as an email
   # the reader's mail app opens with its fields filled in; the page stays).

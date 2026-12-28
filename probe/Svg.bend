@@ -71,8 +71,17 @@ def upd.rest.at(files: Bool, +tag: String, +more: Bool, +said: String, +got: Str
     case False{}:
       (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "png"), [W.SvgPng{"#plain", "pic.png", 2.0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfile"), [W.SvgFile{"#fig", "fig.svg", 0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfilepng"), [W.SvgFile{"#fig", "fig.png", 2}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "shut"), [W.Shut{"details.menu"}], []))))})
 
+def upd.sent(sd: Bool, st: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
+  match sd st:
+    case True{} _:
+      (S{more, said, got}, W.Draw{[W.Send{"sent", "v1 ü"}]})
+    case False{} True{}:
+      (S{more, said, got ++ "sent " ++ v ++ ";"}, W.Draw{[]})
+    case False{} False{}:
+      upd.rest.at(String.eq(tag, "files"), tag, more, said, got, v)
+
 def upd.rest(+tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
-  upd.rest.at(String.eq(tag, "files"), tag, more, said, got, v)
+  upd.sent(String.eq(tag, "send"), String.eq(tag, "sent"), tag, more, said, got, v)
 
 def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match go ins typed rs:
@@ -156,6 +165,8 @@ def view(s: S) -> W.Html:
             [W.el("option", [W.Prop{"value", "a"}], [W.text("a")]), W.el("option", [W.Prop{"value", "b"}, W.Prop{"selected", "selected"}], [W.text("b")])]),
           W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept-caret"}, W.Prop{"value", "c0"}], [])]),
         W.el("button", [W.Prop{"id", "resync"}, W.On{"click", "resync"}], [W.text("resync")]),
+        # Send: an input made at once (sent, its value)
+        W.el("button", [W.Prop{"id", "send"}, W.On{"click", "send"}], [W.text("send")]),
         # two menus: a press shuts the open ones it is not in (Shut)
         W.el("details", [W.Prop{"id", "menu-a"}, W.Prop{"class", "menu"}], [W.el("summary", [], [W.text("a")]), W.el("button", [W.Prop{"id", "in-a"}], [W.text("in a")])]),
         W.el("details", [W.Prop{"id", "menu-b"}, W.Prop{"class", "menu"}], [W.el("summary", [], [W.text("b")])]),

@@ -719,6 +719,8 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       location.assign(fx.url);
     } else if (fx.$ === "Reload") {
       location.reload();
+    } else if (fx.$ === "Send") {
+      answer(fx.tag, fx.value);
     } else if (fx.$ === "Confirm") {
       answer(fx.tag, confirm(fx.text) ? "yes" : "no");
     } else if (fx.$ === "Upload") {

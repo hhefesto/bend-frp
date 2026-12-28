@@ -276,6 +276,10 @@ try {
   want("shut others", await menus(), "true false");
   await p.click("#beside");
   want("shut all", await menus(), "false false");
+  // Send: the input it makes is stepped at once, with its value
+  await p.click("#send");
+  await p.waitForFunction(() => document.getElementById("got").textContent.includes("sent"), null, { timeout: 5000 }).catch(() => {});
+  want("send", (await txt("#got")).split(";").filter((x) => x.startsWith("sent")).join(";"), "sent v1 ü");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {
