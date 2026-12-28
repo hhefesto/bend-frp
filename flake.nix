@@ -30,6 +30,7 @@
           ./Web.bend
           ./Kit.bend
           ./Record.bend
+          ./Desk.bend
           ./runtime.js
           ./probe
           ./examples
@@ -45,7 +46,7 @@
         pkgs.runCommand "bend-frp-hub" { } ''
           mkdir -p $out/proof
           cp ${src}/hub/Package.bend ${src}/LICENSE $out/
-          cp ${src}/{Frp,Dyn,Ops,Web,Kit,Record,LAWS,PROPOSED,PROOF}.bend $out/
+          cp ${src}/{Frp,Dyn,Ops,Web,Kit,Record,Desk,LAWS,PROPOSED,PROOF}.bend $out/
           cp ${src}/proof/*.bend $out/proof/
         '';
       # Lean v4.34.0, the release `bend --verdict` builds its kernel with
@@ -117,7 +118,7 @@
           '';
           # every module and example checks
           modules = inSource pkgs "modules" ''
-            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend Record.bend probe/Record.bend probe/Kit.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend probe/Svg.bend examples/todo/App.bend; do
+            for f in Frp.bend Dyn.bend Ops.bend Web.bend Kit.bend Record.bend Desk.bend probe/Record.bend probe/Kit.bend probe/Desk.bend probe/Probe.bend probe/Probe2.bend probe/Snap.bend probe/Switch.bend probe/Time.bend probe/Dyn.bend probe/Ops.bend probe/Page.bend probe/Browser.bend probe/Fetch.bend probe/Svg.bend examples/todo/App.bend; do
               echo "== $f"
               bend $f --check-only 2>&1 | tee log
               grep -q 'ALL PROOFS CHECK' log
@@ -170,6 +171,13 @@
             echo "$js" | tee $out
             [ "$js" = "$(cat kit.log) long some yes yes" ]
           '';
+          # Desk.bend (a desk of windows: drag, snap, stack, save) against
+          # AAnalyzer.Desk's hspec suite: its worked cases and its properties,
+          # 16 x 256 generated cases, split in halves so they run on every core
+          desk = inSource pkgs "desk" ''
+            bend probe/Desk.bend 2>&1 | tee $out
+            grep -qx 'PASS: \([0-9]*\) / \1' $out
+          '';
           # the laws catch each mistake in probe/mutants/: PROOF.bend fails on every one
           mutants = inSource pkgs "mutants" ''
             bash probe/mutants.sh > $out 2>&1 || { cat $out; exit 1; }
@@ -187,7 +195,7 @@
             bend Package.bend --verdict 2>&1 | tee ../log
             grep -qx 'ALL PROOFS CHECK' ../log
             find . -type f | sort | tee ../files
-            test "$(wc -l < ../files)" = 17
+            test "$(wc -l < ../files)" = 18
             cp ../log $out
           '';
           inherit (self.packages.${system}) todo probe browser;

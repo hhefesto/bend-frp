@@ -4,7 +4,8 @@
 # Web.bend (the browser layer: a page's view, inputs and effects, as
 # reflex-dom's), Kit.bend (a widget kit on it, as reflex-dom's el and
 # elClass), Record.bend (a record's getters and setters, written as Bend
-# source); the laws in LAWS.bend and PROPOSED.bend, proved in
+# source), Desk.bend (a desk of windows: drag, snap, stack, save, as
+# AAnalyzer.Desk); the laws in LAWS.bend and PROPOSED.bend, proved in
 # PROOF.bend and proof/.
 #
 # A page mounts its app with runtime.js, which is JavaScript and so not on
@@ -17,6 +18,7 @@ import ./Ops.bend as Ops
 import ./Web.bend as Web
 import ./Kit.bend as Kit
 import ./Record.bend as Record
+import ./Desk.bend as Desk
 import ./LAWS.bend as LAWS
 import ./PROPOSED.bend as PROPOSED
 import ./PROOF.bend as PROOF

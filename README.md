@@ -591,6 +591,28 @@ to the list changes no other line. `probe/Record.bend` (`checks.record`)
 is its worked case. (mugen-app's chat wrote its State.bend so, from a
 StateGen of its own; Spectra2's web client is the first to use this one.)
 
+## Desks
+
+`Desk.bend` (prefix `desk.`) is a desk of free windows that overlap, as a
+desktop's: moved by the title bar, stretched by the bottom right corner,
+brought to the front by a click, opened and closed, pulled by a magnet
+(8 px) to the desk's edges and the other open windows' (Alt turns it off),
+always reachable (80 px of the title bar stay on the desk). It is pure: the
+page measures the desk and the pointer and hands them in as `desk.Hand`s
+(`desk.step`, `desk.steps`); `desk.place` says where to draw each window and
+`desk.style` writes it as CSS. `desk.save` writes the desk as aeson writes
+it (`{"stack":[…],"v":1,"wins":{…}}`, keys in order), the text a page keeps
+under `desk.key()`; `desk.restore` fits a saved desk, read by the page, to
+the browser's size. `desk.step.chosen` keeps each window where its user put
+it across a smaller browser and back.
+
+It is a port of AASpectra's `AAnalyzer.Desk` (aanalyzer-frontend-reflex,
+698c6df1). `probe/Desk.bend` (`checks.desk`) is that module's hspec suite:
+its worked cases one by one and its 16 properties, each over 256 generated
+desks (a fixed seed), all 4096 cases split in halves so they run on every
+core (about 0.7 s, near 300 % CPU on 8 cores: the 33 worked cases run one
+after another first).
+
 ## Phones
 
 `bend page.html -o dist` writes a plain web directory: the page and one
@@ -607,7 +629,7 @@ Published as `hhefesto-frp@1.6.0.0` (`0x4fe62fe5f303701e054d22654c4b3949`, publi
 import hhefesto-frp@1.6.0.0/Web.bend as M
 ```
 
-Every module is in it at the path it has here (`hub/Package.bend`, its
+Every module is in it at the path it has here (Desk.bend, Web.bend's QClock and Visit and Kit.bend's kit.img came after 1.6.0.0: not on the hub yet; `hub/Package.bend`, its
 entry, imports them all). runtime.js is JavaScript and so not on the hub: take it from here. Fetched from the hub into an empty
 `BEND_LIB`, it checks and runs under Bend 2.0.39 (2026-12-15; 1.5.0.0,
 `0xaab089cb894f0df0cd11abe2ec7c35b2`, without Web.bend's Parts, QSvgAt,
