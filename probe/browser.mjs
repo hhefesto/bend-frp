@@ -263,6 +263,16 @@ try {
   await p.evaluate(() => document.getElementById("resync").click());
   await p.waitForFunction(() => document.getElementById("kept-on").checked, null, { timeout: 5000 }).catch(() => {});
   want("resync focused box", await fields(), "v0 true b c0");
+  // Shut: a press in menu a leaves it open and shuts b; a press elsewhere
+  // shuts both
+  const menus = () => p.evaluate(() => ["menu-a", "menu-b"].map((i) => document.getElementById(i).open).join(" "));
+  await p.click("#menu-a > summary");
+  await p.evaluate(() => { document.getElementById("menu-b").open = true; });
+  want("shut before", await menus(), "true true");
+  await p.click("#in-a");
+  want("shut others", await menus(), "true false");
+  await p.click("#beside");
+  want("shut all", await menus(), "false false");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

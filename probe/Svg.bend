@@ -16,7 +16,9 @@ import ../Web.bend as W
 # checked (data-carry="checked"); and SetAttr putting points on the
 # polyline #line, which the view does not write (so a redraw keeps them).
 # Resync: the fields in #form set back to what the view says, but the one
-# with the caret. SvgPng (png): #plain as a PNG at twice its viewBox.
+# with the caret. Shut: a press (the document's mousedown, captured) shuts
+# the open details.menu it is not in. SvgPng (png): #plain as a PNG at
+# twice its viewBox.
 # QSvgAt: the double click's point again, exact, as JavaScript writes it.
 
 type S is Data:
@@ -67,7 +69,7 @@ def upd.rest.at(files: Bool, +tag: String, +more: Bool, +said: String, +got: Str
     case True{}:
       (S{more, said, got ++ "files " ++ v ++ ";"}, W.Draw{[]})
     case False{}:
-      (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "png"), [W.SvgPng{"#plain", "pic.png", 2.0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfile"), [W.SvgFile{"#fig", "fig.svg", 0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfilepng"), [W.SvgFile{"#fig", "fig.png", 2}], [])))})
+      (S{more, said, got}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "png"), [W.SvgPng{"#plain", "pic.png", 2.0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfile"), [W.SvgFile{"#fig", "fig.svg", 0}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "svgfilepng"), [W.SvgFile{"#fig", "fig.png", 2}], Bool.pick(List<&2, W.Effect>, String.eq(tag, "shut"), [W.Shut{"details.menu"}], []))))})
 
 def upd.rest(+tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   upd.rest.at(String.eq(tag, "files"), tag, more, said, got, v)
@@ -88,7 +90,7 @@ def upd.more(go: Bool, ins: Bool, typed: Bool, rs: Bool, +tag: String, +more: Bo
 def upd(start: Bool, pt: Bool, tick: Bool, pts: Bool, +tag: String, +more: Bool, +said: String, +got: String, +v: String) -> S & W.Next:
   match start pt tick pts:
     case True{} _ _ _:
-      (S{more, said, got}, W.Draw{[W.listen("pt", W.SDoc{}, "dblclick", pt.qs())]})
+      (S{more, said, got}, W.Draw{[W.listen("pt", W.SDoc{}, "dblclick", pt.qs()), W.listen.capture("shut", W.SDoc{}, "mousedown", [])]})
     case False{} True{} _ _:
       (S{more, said, got ++ "pt " ++ pt.show(W.answers(pt.qs(), v)) ++ ";"}, W.Draw{[]})
     case False{} False{} True{} _:
@@ -154,6 +156,9 @@ def view(s: S) -> W.Html:
             [W.el("option", [W.Prop{"value", "a"}], [W.text("a")]), W.el("option", [W.Prop{"value", "b"}, W.Prop{"selected", "selected"}], [W.text("b")])]),
           W.el("input", [W.Prop{"type", "text"}, W.Prop{"id", "kept-caret"}, W.Prop{"value", "c0"}], [])]),
         W.el("button", [W.Prop{"id", "resync"}, W.On{"click", "resync"}], [W.text("resync")]),
+        # two menus: a press shuts the open ones it is not in (Shut)
+        W.el("details", [W.Prop{"id", "menu-a"}, W.Prop{"class", "menu"}], [W.el("summary", [], [W.text("a")]), W.el("button", [W.Prop{"id", "in-a"}], [W.text("in a")])]),
+        W.el("details", [W.Prop{"id", "menu-b"}, W.Prop{"class", "menu"}], [W.el("summary", [], [W.text("b")])]),
         W.el("p", [W.Prop{"id", "said"}], [W.text(x)]),
         W.el("p", [W.Prop{"id", "got"}], [W.text(g)])])
 

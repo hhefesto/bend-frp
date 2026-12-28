@@ -684,6 +684,9 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
             if (want.has("checked")) e.checked = want.get("checked") !== "" && want.get("checked") !== "false";
           } else if (want.has("value") && e.value !== want.get("value")) e.value = want.get("value");
         }
+    } else if (fx.$ === "Shut") {
+      const t = cur?.target;
+      for (const e of qa(fx.sel)) if (e.open && !(t instanceof Node && e.contains(t))) e.open = false;
     } else if (fx.$ === "SetAttr") {
       for (const e of qa(fx.sel)) e.setAttribute(fx.name, fx.value);
     } else if (fx.$ === "Caret") {

@@ -227,6 +227,11 @@ type Effect is Data:
   SetStyle{+sel: String, +name: String, +value: String}
   SetProp{+sel: String, +name: String, +value: String}
   SetAttr{+sel: String, +name: String, +value: String}
+  # Every element sel matches that is open (a <details>, a <dialog>) and
+  # does not hold the target of the event this input began with, shut (its
+  # open off): menus shut by a press elsewhere, from a Listen on the
+  # document's mousedown as it captures. Outside an event, every one.
+  Shut{+sel: String}
   # Every form field inside the elements sel matches but the one with the
   # caret set back to what the view says: a box's text, a check box's
   # check, a select's choice, as a view built again would have them (a
