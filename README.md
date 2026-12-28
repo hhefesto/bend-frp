@@ -448,7 +448,9 @@ makes the browser's calls each one names (`Web.bend`'s Query and Effect
 types say what each does):
 
 - `Measure{tag, queries}`: the page read (`QWin`, `QBox`, `QBoxes`,
-  `QProp`, `QStyle`, `QFocus`, `QLocal`, `QPlace`), answered at once, as
+  `QProp`, `QStyle`, `QFocus`, `QLocal`, `QPlace`, and `QClock`: the
+  wall clock, seconds since 1970 and milliseconds, for a countdown to a
+  date, which an input's time cannot give), answered at once, as
   an input, before the browser draws again. `W.answers(queries, value)`
   reads the answer back as data (`AWin{W.Win{y, h, ...}}`, `ABox{...}`,
   ...), so an app matches on it; any text crosses as it was (`fields`:

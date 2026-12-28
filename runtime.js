@@ -217,6 +217,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       }
       case "QPlace":
         return F(location.origin) + F(location.pathname) + F(location.search) + F(location.hash);
+      case "QClock": {
+        const n = Date.now(), s = Math.floor(n / 1000);
+        return F(s) + F(n - s * 1000);
+      }
       case "QSvgPt": {
         const e = q1(q.sel), m = e?.getScreenCTM?.();
         if (!m || !ev || typeof ev.clientX !== "number") return F(0) + N(0) + N(0);

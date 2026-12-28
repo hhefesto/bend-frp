@@ -310,6 +310,11 @@ type Query is Data:
   QLocal{+iso: String}
   # the page's address: its origin, path, query and fragment: rd.place
   QPlace{}
+  # the wall clock (Date.now(), which an input's time is not: that one is
+  # the page's own clock, from when it was opened): whole seconds since
+  # 1970-01-01 UTC and the milliseconds past them, for a countdown to a
+  # date: rd.clock
+  QClock{}
   # in a Listen, the event's point (clientX, clientY) in the user units of
   # the first SVG element sel matches, through the inverse of its screen
   # transform (its viewBox, its scale and letterboxing, a CSS transform):
@@ -1045,6 +1050,18 @@ def rd.place(fs: List<&2, String>) -> Place & List<&2, String>:
     case r:
       (Place{"", "", "", ""}, [])
 
+# The wall clock: whole seconds since 1970-01-01 UTC (a U32 holds them
+# until 2106) and the milliseconds past them.
+type Clock is Data:
+  Clock{+secs: U32, +ms: U32}
+
+def rd.clock(fs: List<&2, String>) -> Clock & List<&2, String>:
+  match fs:
+    case Con{+s, Con{+m, r}}:
+      (Clock{u32.of(s), u32.of(m)}, r)
+    case r:
+      (Clock{0, 0}, [])
+
 type SvgPt is Data:
   SvgPt{+found: Bool, +x: F32, +y: F32}
 
@@ -1079,6 +1096,7 @@ type Got is Data:
   AFiles{+files: List<&2, Picked>}
   ALocal{+local: Local}
   APlace{+place: Place}
+  AClock{+clock: Clock}
   ASvgPt{+pt: SvgPt}
   ASvgAt{+at: SvgAt}
 
@@ -1122,6 +1140,10 @@ def got.place(p: Place & List<&2, String>) -> Got & List<&2, String>:
   (v, r) = p
   (APlace{v}, r)
 
+def got.clock(p: Clock & List<&2, String>) -> Got & List<&2, String>:
+  (v, r) = p
+  (AClock{v}, r)
+
 def got.svgpt(p: SvgPt & List<&2, String>) -> Got & List<&2, String>:
   (v, r) = p
   (ASvgPt{v}, r)
@@ -1156,6 +1178,8 @@ def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
       got.local(rd.local(fs))
     case QPlace{}:
       got.place(rd.place(fs))
+    case QClock{}:
+      got.clock(rd.clock(fs))
     case QSvgPt{s}:
       got.svgpt(rd.svgpt(fs))
     case QSvgAt{s}:
