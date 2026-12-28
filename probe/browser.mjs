@@ -254,6 +254,15 @@ try {
   await p.waitForFunction(() => document.getElementById("kept").value === "v0", null, { timeout: 5000 }).catch(() => {});
   r.resync = await fields();
   want("resync", r.resync, "v0 true b typed");
+  // a check box that has the focus (clicked) is not being typed in: set
+  // back as well (and #kept-caret, no longer focused, with it)
+  await p.focus("#kept-on");
+  await p.click("#kept-on");
+  r.focusOn = await p.evaluate(() => document.activeElement.id + " " + document.getElementById("kept-on").checked);
+  want("resync focus", r.focusOn, "kept-on false");
+  await p.evaluate(() => document.getElementById("resync").click());
+  await p.waitForFunction(() => document.getElementById("kept-on").checked, null, { timeout: 5000 }).catch(() => {});
+  want("resync focused box", await fields(), "v0 true b c0");
 } catch (e) {
   fails.push("error: " + String(e).split("\n")[0]);
 } finally {

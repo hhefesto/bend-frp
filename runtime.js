@@ -675,7 +675,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       // what the view gave each field last (setAttrs keeps it in __attrs)
       for (const root of qa(fx.sel))
         for (const e of root.querySelectorAll("input, select, textarea")) {
-          if (e === document.activeElement || !e.__attrs) continue;
+          if (!e.__attrs) continue;
+          // the box with the caret keeps its text; a ticked box, a radio or
+          // a select is not typed in, so it is set back even with the focus
+          if (e === document.activeElement && e.localName !== "select" && e.type !== "checkbox" && e.type !== "radio") continue;
           const want = e.__attrs;
           if (e.type === "checkbox" || e.type === "radio") {
             if (want.has("checked")) e.checked = want.get("checked") !== "" && want.get("checked") !== "false";

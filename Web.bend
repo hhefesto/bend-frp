@@ -231,8 +231,9 @@ type Effect is Data:
   # caret set back to what the view says: a box's text, a check box's
   # check, a select's choice, as a view built again would have them (a
   # field the user changed and the app did not take shows the app's again;
-  # the field being typed in keeps its text). A field the view gives no
-  # value or check is left alone.
+  # the box being typed in keeps its text, while a check box, a radio or a
+  # select that has the focus after a click is set back like the others).
+  # A field the view gives no value or check is left alone.
   Resync{+sel: String}
   Caret{+sel: String, +before: String}
   Click{+sel: String}
