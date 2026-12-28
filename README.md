@@ -569,6 +569,10 @@ K.kit.elc("nav", "navbar", [
   `kit.get`, `kit.set`, `kit.del`, `kit.has`, `kit.on`, `kit.flip`.
 - `kit.cookie(document.cookie, name)`: a cookie's value, as servant's
   clients read an XSRF token (the first of that name, pieces trimmed).
+- A responsive image: `kit.img(base, ext, w, h, widths, sizes, alt,
+  eager, attrs)`, an `<img>` of `base-W.ext` at each width (`kit.srcset`),
+  its own width and height given (no layout shift), lazy unless eager (an
+  image of the first view: `fetchpriority=high`), `src` last.
 
 Every walk is a tail call, a loop in JavaScript: `checks.kit` runs
 `probe/Kit.bend`'s worked cases natively and on node with a 256 KB stack

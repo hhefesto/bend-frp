@@ -360,3 +360,54 @@ def kit.frag(+hash: String) -> List<&2, W.Effect>:
       []
     case h:
       [W.ScrollInto{kit.sel.id(h), "start"}]
+
+# Images
+# ------
+
+def kit.srcset.one(+base: String, +ext: String, +w: U32) -> String:
+  base ++ "-" ++ U32.show(w) ++ "." ++ ext ++ " " ++ U32.show(w) ++ "w"
+
+def kit.srcset.sep(first: Bool) -> String:
+  match first:
+    case True{}:
+      ""
+    case False{}:
+      ", "
+
+def kit.srcset.go(+base: String, +ext: String, ws: List<&2, U32>, +acc: String) -> String:
+  match ws:
+    case Nil{}:
+      acc
+    case Con{+w, t}:
+      kit.srcset.go(base, ext, t, acc ++ kit.srcset.sep(String.eq(acc, "")) ++ kit.srcset.one(base, ext, w))
+
+# An image's srcset: the file at each width W as base-W.ext ("img/a-480.webp
+# 480w, img/a-960.webp 960w")
+def kit.srcset(+base: String, +ext: String, ws: List<&2, U32>) -> String:
+  kit.srcset.go(base, ext, ws, "")
+
+def kit.last.u32(ws: List<&2, U32>, +d: U32) -> U32:
+  match ws:
+    case Nil{}:
+      d
+    case Con{+w, t}:
+      kit.last.u32(t, w)
+
+def kit.img.load(eager: Bool) -> List<&2, W.Attr>:
+  match eager:
+    case True{}:
+      [W.Prop{"fetchpriority", "high"}, W.Prop{"decoding", "async"}]
+    case False{}:
+      [W.Prop{"loading", "lazy"}, W.Prop{"decoding", "async"}]
+
+# A responsive image: an <img> of the file base-W.ext at each width W of
+# ws (the last, the largest, as its src), shown as wide as sizes says, its
+# own width and height given (w x h: the page keeps its place before it
+# loads, no layout shift), its alt text; it waits until it is near the
+# view (loading lazy) unless eager, an image of the first view (fetched
+# first). src comes last, so the browser has srcset, sizes and loading
+# before it fetches anything.
+def kit.img(+base: String, +ext: String, +w: U32, +h: U32, +ws: List<&2, U32>, +sizes: String, +alt: String, eager: Bool, attrs: List<&2, W.Attr>) -> W.Html:
+  W.HNode{"img", "", kit.cat(W.Attr, attrs, kit.cat(W.Attr, kit.img.load(eager),
+    [W.Prop{"sizes", sizes}, W.Prop{"srcset", kit.srcset(base, ext, ws)}, W.Prop{"width", U32.show(w)},
+     W.Prop{"height", U32.show(h)}, W.Prop{"alt", alt}, W.Prop{"src", base ++ "-" ++ U32.show(kit.last.u32(ws, w)) ++ "." ++ ext}])), []}
