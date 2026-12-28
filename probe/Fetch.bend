@@ -19,6 +19,7 @@ import ../Web.bend as W
 #
 # Download (#dl): a text offered as a file to save, its name and type.
 # Clip (#clip): a text to the clipboard.
+# Visit (#visit): the page goes to a URL (here #went, so it stays to be read).
 
 type S is Data:
   S{+said: String}
@@ -82,24 +83,26 @@ def after(+tag: String) -> List<&2, W.Effect>:
 def answered(+tag: String) -> Bool:
   String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts")
 
-def upd(go: Bool, dl: Bool, cl: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
-  match go dl cl ans:
-    case True{} _ _ _:
+def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
+  match go dl cl vi ans:
+    case True{} _ _ _ _:
       (S{x}, W.Keep{[echo()]})
-    case False{} True{} _ _:
+    case False{} True{} _ _ _:
       (S{x}, W.Keep{[download()]})
-    case False{} False{} True{} _:
+    case False{} False{} True{} _ _:
       (S{x}, W.Keep{[clip()]})
-    case False{} False{} False{} True{}:
+    case False{} False{} False{} True{} _:
+      (S{x}, W.Keep{[W.Visit{"#went"}]})
+    case False{} False{} False{} False{} True{}:
       (S{x ++ told(tag, W.reply(v))}, W.Draw{after(tag)})
-    case False{} False{} False{} False{}:
+    case False{} False{} False{} False{} False{}:
       # the first step (start) draws: a Keep then would leave the page blank
       (S{x}, W.Draw{[]})
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
     case S{+x} W.Input{at, +tag, +v}:
-      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip"), answered(tag), x, tag, v)
+      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip"), String.eq(tag, "visit"), answered(tag), x, tag, v)
 
 def view(s: S) -> W.Html:
   match s:
@@ -110,6 +113,7 @@ def view(s: S) -> W.Html:
                        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "many"}, W.Prop{"multiple", "true"}], []),
                        W.el("button", [W.Prop{"id", "dl"}, W.On{"click", "dl"}], [W.text("download")]),
                        W.el("button", [W.Prop{"id", "clip"}, W.On{"click", "clip"}], [W.text("copy")]),
+                       W.el("button", [W.Prop{"id", "visit"}, W.On{"click", "visit"}], [W.text("visit")]),
                        W.el("p", [W.Prop{"id", "said"}], [W.text(x)])])
 
 def step(s: S, i: W.Input) -> S & W.Out:

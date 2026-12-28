@@ -706,6 +706,8 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       try {
         open(fx.url, "_blank");
       } catch (_) {}
+    } else if (fx.$ === "Visit") {
+      location.assign(fx.url);
     } else if (fx.$ === "Reload") {
       location.reload();
     } else if (fx.$ === "Confirm") {

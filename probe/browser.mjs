@@ -4,7 +4,7 @@
 // by a decision made in Bend while the event is dispatched, a Keep (no
 // redraw) and its effect, HTML grafted into ready-made HTML and taken out
 // again, files given to the page, and a step that throws told to the app;
-// Fetch, Form, Forms, Download and Clip (probe/fetch.html); SVG made in its
+// Fetch, Form, Forms, Download, Clip and Visit (probe/fetch.html); SVG made in its
 // namespace, Insert, QSvgPt, a check box's data-carry, SvgPng, SvgFile, a
 // file input's data-carry="files.length", a select whose value no option
 // has, SetAttr and Resync (probe/svg.html).
@@ -167,6 +167,11 @@ try {
   await p.click("#clip");
   r.clip = await p.evaluate(() => window.__clip.join("|") + "|" + document.querySelectorAll("textarea").length);
   want("clip", r.clip, "api:citation ü😀\nline 2|copy:citation ü😀\nline 2|0");
+  // Visit: the page goes to the URL, as a followed link (location.assign)
+  await p.click("#visit");
+  await p.waitForFunction(() => location.hash === "#went", null, { timeout: 5000 }).catch(() => {});
+  r.visit = await p.evaluate(() => location.hash);
+  want("visit", r.visit, "#went");
 
   // SVG: each element's namespace (s: SVG's, h: HTML's), as first drawn,
   // then with an element added inside the svg and one made again in place

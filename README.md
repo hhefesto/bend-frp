@@ -479,7 +479,9 @@ types say what each does):
   set back to what the view says, as a view built again would have them:
   a box the user changed that the app's state did not take shows the
   state's again, which a redraw leaves alone as the view did not change),
-  `Caret`, `Click`, `Reload`, `Confirm`.
+  `Caret`, `Click`, `Reload`, `Confirm`, `Visit{url}` (the page goes to
+  url as a followed link does: a mailto: link a form wrote, its fields
+  filled in, opens the reader's mail app).
 - A box's text edited as typing would edit it: `Insert{sel, from, to,
   text, start, end}` replaces the span from..to with text through
   `document.execCommand("insertText")` (the box's undo takes it back, its

@@ -249,6 +249,10 @@ type Effect is Data:
   Open{+url: String}
   Reload{}
   Confirm{+tag: String, +text: String}
+  # The page goes to url, as a link followed (location.assign): another
+  # page, or a mailto: or tel: link the app wrote (a form sent as an email
+  # the reader's mail app opens with its fields filled in; the page stays).
+  Visit{+url: String}
   # Files (from QFiles): posted as they are (Input{tag, fields: status, body};
   # status 0: nothing came back, the body then says why); read as an image
   # (Input{tag, fields: 1, width, height}, or 0 if it cannot be); drawn again
