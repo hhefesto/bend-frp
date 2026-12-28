@@ -338,7 +338,12 @@ runs a window:
   token, a Content-Type: none is added) and whose answer comes back whatever
   its status, as fields that `W.reply` reads: `W.Reply{status, body}`, status
   0 when no answer came (the network, the page going). A page that needs a
-  request's headers or a 4xx's body needs no script of its own for it. A
+  request's headers or a 4xx's body needs no script of its own for it.
+  `Fetched{tag, method, url, headers, body, want}` is a Fetch whose answer
+  also carries the response's headers named in `want` (each its value, ""
+  when absent or not shown to the page), read by `W.replied`:
+  `W.Replied{status, body, heads}` (`W.replied.head(r, n)`; with bend-wire's
+  `url.disposition`, a download saved under the server's name). A
   header may be `W.FromCookie{name, cookie}`: its value is that cookie's as
   the request goes (none when there is no such cookie), as a double-submit
   token (servant-auth's `XSRF-TOKEN` as `X-XSRF-TOKEN`) must be: a server

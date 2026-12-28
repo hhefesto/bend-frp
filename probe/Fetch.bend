@@ -15,7 +15,9 @@ import ../Web.bend as W
 # rest after it (more0, more1); and again with no first part, all of them
 # under f0, f1, f2. Then Parts: a field, #pick's file as list, #many's
 # three as data0, data1, data2, and #none's (none chosen: nothing). Each
-# answer sends the next request (after).
+# answer sends the next request (after). Last, Fetched (/named): the
+# answer's Content-Disposition, Content-Type and a header it has not
+# (X-None), read back by W.replied.
 #
 # Download (#dl): a text offered as a file to save, its name and type.
 # Clip (#clip): a text to the clipboard.
@@ -48,6 +50,9 @@ def forms0() -> W.Effect:
 def parts() -> W.Effect:
   W.Parts{"parts", "POST", "/form", [], [W.Header{"load", "1"}], [W.OneFile{"list", "#pick"}, W.EachFile{"data", "#many"}, W.OneFile{"shifts", "#none"}]}
 
+def named() -> W.Effect:
+  W.Fetched{"named", "GET", "/named", [], "", ["Content-Disposition", "X-None", "content-type"]}
+
 def download() -> W.Effect:
   W.Download{"fit-1.csv", "text/csv", "x,y\n1,ü😀\n"}
 
@@ -59,29 +64,43 @@ def told(+tag: String, r: W.Reply) -> String:
     case W.Reply{+st, b}:
       tag ++ " " ++ U32.show(st) ++ " " ++ Bool.pick(String, W.reply.ok(W.Reply{st, ""}), "ok", "not ok") ++ " " ++ b ++ ";"
 
+def told.named(r: W.Replied) -> String:
+  match r:
+    case W.Replied{+st, +b, +hs}:
+      "named " ++ U32.show(st) ++ " " ++ b ++ " " ++ String.join(hs, "|") ++ ";"
+
+def told.any(named: Bool, +tag: String, +v: String) -> String:
+  match named:
+    case True{}:
+      told.named(W.replied(v))
+    case False{}:
+      told(tag, W.reply(v))
+
 # what an answer sends next
-def after.go(e: Bool, m: Bool, f: Bool, u: Bool, s: Bool, z: Bool) -> List<&2, W.Effect>:
-  match e m f u s z:
-    case True{} _ _ _ _ _:
+def after.go(e: Bool, m: Bool, f: Bool, u: Bool, s: Bool, z: Bool, p: Bool) -> List<&2, W.Effect>:
+  match e m f u s z p:
+    case True{} _ _ _ _ _ _:
       [missing()]
-    case False{} True{} _ _ _ _:
+    case False{} True{} _ _ _ _ _:
       [form()]
-    case False{} False{} True{} _ _ _:
+    case False{} False{} True{} _ _ _ _:
       [unchosen()]
-    case False{} False{} False{} True{} _ _:
+    case False{} False{} False{} True{} _ _ _:
       [forms()]
-    case False{} False{} False{} False{} True{} _:
+    case False{} False{} False{} False{} True{} _ _:
       [forms0()]
-    case False{} False{} False{} False{} False{} True{}:
+    case False{} False{} False{} False{} False{} True{} _:
       [parts()]
-    case False{} False{} False{} False{} False{} False{}:
+    case False{} False{} False{} False{} False{} False{} True{}:
+      [named()]
+    case False{} False{} False{} False{} False{} False{} False{}:
       []
 
 def after(+tag: String) -> List<&2, W.Effect>:
-  after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"))
+  after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"), String.eq(tag, "parts"))
 
 def answered(+tag: String) -> Bool:
-  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts")
+  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named")
 
 def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
   match go dl cl vi ans:
@@ -94,7 +113,7 @@ def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: Str
     case False{} False{} False{} True{} _:
       (S{x}, W.Keep{[W.Visit{"#went"}]})
     case False{} False{} False{} False{} True{}:
-      (S{x ++ told(tag, W.reply(v))}, W.Draw{after(tag)})
+      (S{x ++ told.any(String.eq(tag, "named"), tag, v)}, W.Draw{after(tag)})
     case False{} False{} False{} False{} False{}:
       # the first step (start) draws: a Keep then would leave the page blank
       (S{x}, W.Draw{[]})

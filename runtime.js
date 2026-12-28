@@ -393,7 +393,7 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         ([ok, t]) => fire(ok ? fx.tag : fx.tag + ":failed", t),
         (e) => fire(fx.tag + ":failed", String(e)),
       );
-    } else if (fx.$ === "Fetch" || fx.$ === "Form" || fx.$ === "Forms" || fx.$ === "Parts") {
+    } else if (fx.$ === "Fetch" || fx.$ === "Fetched" || fx.$ === "Form" || fx.$ === "Forms" || fx.$ === "Parts") {
       // the app's own headers, and its answer whatever the status: fields
       // status and body (Web.bend's reply reads them); 0 when none came.
       // A Form's body is a FormData (the browser writes its Content-Type):
@@ -433,9 +433,12 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         });
         opts.body = fd;
       } else if (fx.method !== "GET" && fx.method !== "HEAD") opts.body = fx.body;
-      const told = (status, text) => fire(fx.tag, F(status) + F(text));
+      // a Fetched's answer: the headers it asked for after the body
+      const want = [];
+      if (fx.$ === "Fetched") each(fx.want, (n) => want.push(n));
+      const told = (status, text, hs) => fire(fx.tag, F(status) + F(text) + want.map((n) => F(hs?.get(n) ?? "")).join(""));
       fetch(fx.url, opts).then(
-        (a) => a.text().then((t) => told(a.status, t), (e) => told(0, String(e))),
+        (a) => a.text().then((t) => told(a.status, t, a.headers), (e) => told(0, String(e))),
         (e) => told(0, String(e)),
       );
     } else if (fx.$ === "Download") {

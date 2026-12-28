@@ -107,6 +107,11 @@ type Effect is Data:
   # body]}, which W.reply reads back; status 0 when no answer came (the
   # network, the page going), the body then the browser's words for why.
   Fetch{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +body: String}
+  # A Fetch whose answer also carries the headers of the response named in
+  # want, each its value ("" when the response has none, or the browser
+  # does not show it, or no answer came): Input{tag, fields [status, body,
+  # value...]}, which W.replied reads back (W.reply reads a Fetch's only).
+  Fetched{+tag: String, +method: String, +url: String, +headers: List<&2, Header>, +body: String, +want: List<&2, String>}
   # A form sent as a browser's form is (multipart/form-data, its type and
   # boundary the browser's own, so headers name no Content-Type): the
   # fields, each a Header (its name and text; a FromCookie's text the
@@ -915,6 +920,33 @@ def reply.ok(+r: Reply) -> Bool:
   match r:
     case Reply{+st, b}:
       U32.is_ge(st, 200) && U32.is_lt(st, 300)
+
+# A Fetched's answer: its status, its body, and the values of the headers
+# it asked for, in its order.
+type Replied is Data:
+  Replied{+status: U32, +body: String, +heads: List<&2, String>}
+
+def replied.of(fs: List<&2, String>) -> Replied:
+  match fs:
+    case Con{+s, Con{+b, +hs}}:
+      Replied{u32.of(s), b, hs}
+    case x:
+      Replied{0, "", []}
+
+def replied(+v: String) -> Replied:
+  replied.of(fields(v))
+
+# its status and body, as a Fetch's
+def replied.reply(r: Replied) -> Reply:
+  match r:
+    case Replied{+st, +b, hs}:
+      Reply{st, b}
+
+# the value of the n-th header it asked for ("" past the last)
+def replied.head(r: Replied, n: Nat) -> String:
+  match r:
+    case Replied{st, b, +hs}:
+      Maybe.default(&2, String, List.get(&2, String, hs, n), "")
 
 # Readers: each takes its query's fields off the front of the rest (what
 # is missing reads as nothing: 0, "", not found).

@@ -53,6 +53,8 @@ const server = createServer((q, a) => {
     return;
   }
   if (q.url === "/missing") { a.writeHead(404, { "Content-Type": "text/plain" }); a.end("nope"); return; }
+  // a Fetched's (/named): 200 with a Content-Disposition of both halves
+  if (q.url === "/named") { a.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Disposition": "attachment; filename=\"r_sum_.html\"; filename*=UTF-8''r%C3%A9sum%C3%A9.html" }); a.end("<p>r</p>"); return; }
   if (q.url.startsWith("/fetch/") || q.url.startsWith("/svg/")) {
     const [, top, rest] = /^\/(fetch|svg)\/(.*)$/.exec(q.url);
     const g = join(top === "svg" ? svgDist : fetchDist, decodeURIComponent(rest.split("?")[0]));
@@ -142,13 +144,14 @@ try {
     { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from("C") },
   ]);
   await p.click("#go");
-  await p.waitForFunction(() => document.getElementById("said").textContent.includes("parts"), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("named"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
   want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
     + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;"
     + "forms 201 ok multipart/form-data|-|name=x,lead(a.txt text/plain)=A,more0(b.txt text/plain)=B,more1(c.csv text/csv)=C;"
     + "forms0 201 ok multipart/form-data|-|f0(a.txt text/plain)=A,f1(b.txt text/plain)=B,f2(c.csv text/csv)=C;"
-    + "parts 201 ok multipart/form-data|-|load=1,list(a.zip application/zip)=PK!,data0(a.txt text/plain)=A,data1(b.txt text/plain)=B,data2(c.csv text/csv)=C;");
+    + "parts 201 ok multipart/form-data|-|load=1,list(a.zip application/zip)=PK!,data0(a.txt text/plain)=A,data1(b.txt text/plain)=B,data2(c.csv text/csv)=C;"
+    + "named 200 <p>r</p> attachment; filename=\"r_sum_.html\"; filename*=UTF-8''r%C3%A9sum%C3%A9.html||text/html; charset=utf-8;");
   // Download: the text offered as a file, under its name
   const [d] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#dl")]);
   r.download = d.suggestedFilename() + "|" + readFileSync(await d.path(), "utf8");
