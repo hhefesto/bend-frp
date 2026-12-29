@@ -96,6 +96,10 @@ type Header is Data:
 type Part is Data:
   OneFile{+name: String, +sel: String}
   EachFile{+name: String, +sel: String}
+  # a file kept by handle (QFiles), as the part name: one no input holds
+  # any longer (its input emptied or drawn again, a file dropped or
+  # pasted); a handle forgotten or never given adds nothing
+  Kept{+name: String, +file: U32}
 
 # What the app asks of the world: each answer comes back as an Input.
 type Effect is Data:
@@ -338,6 +342,10 @@ type Query is Data:
   # 1970-01-01 UTC and the milliseconds past them, for a countdown to a
   # date: rd.clock
   QClock{}
+  # whether the page may use the clipboard, to write and to read (a secure
+  # context whose navigator.clipboard has writeText and readText: what Clip
+  # tries first and ClipRead needs): "1" or "0": rd.str
+  QClip{}
   # in a Listen, the event's point (clientX, clientY) in the user units of
   # the first SVG element sel matches, through the inverse of its screen
   # transform (its viewBox, its scale and letterboxing, a CSS transform):
@@ -1230,6 +1238,8 @@ def got.one(q: Query, fs: List<&2, String>) -> Got & List<&2, String>:
       got.place(rd.place(fs))
     case QClock{}:
       got.clock(rd.clock(fs))
+    case QClip{}:
+      got.str(rd.str(fs))
     case QSvgPt{s}:
       got.svgpt(rd.svgpt(fs))
     case QSvgAt{s}:

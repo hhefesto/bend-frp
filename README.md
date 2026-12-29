@@ -366,6 +366,9 @@ runs a window:
   `name1`, ...); an input with none chosen adds nothing (an app that
   needs a file asks `QProp{sel, "value"}` first: "" for none). It is the
   form of a list file, its data files and an optional shifts file.
+  `Kept{name, file}` is a file kept by its handle (`QFiles`) as the part
+  `name`: one no input holds any longer (the input emptied so the same
+  file can be chosen again, or drawn afresh), until `Forget`.
 - `Download{name, kind, text}`: text the app made offered as a file to
   save (a CSV, an exported SVG), as a page's download link to a blob is.
   The browser may change the name to suit its own rules (WebKit puts `_`
@@ -457,7 +460,9 @@ makes the browser's calls each one names (`Web.bend`'s Query and Effect
 types say what each does):
 
 - `Measure{tag, queries}`: the page read (`QWin`, `QBox`, `QBoxes`,
-  `QProp`, `QStyle`, `QFocus`, `QLocal`, `QPlace`, and `QClock`: the
+  `QProp`, `QStyle`, `QFocus`, `QLocal`, `QPlace`, `QClip`: whether the
+  page may use the clipboard, so an app can show a box to copy from and
+  paste into from the start where it may not, and `QClock`: the
   wall clock, seconds since 1970 and milliseconds, for a countdown to a
   date, which an input's time cannot give), answered at once, as
   an input, before the browser draws again. `W.answers(queries, value)`

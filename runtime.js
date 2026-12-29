@@ -221,6 +221,13 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const n = Date.now(), s = Math.floor(n / 1000);
         return F(s) + F(n - s * 1000);
       }
+      case "QClip": {
+        let ok = false;
+        try {
+          ok = !!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText && navigator.clipboard.readText);
+        } catch (_) {}
+        return F(ok ? 1 : 0);
+      }
       case "QSvgPt": {
         const e = q1(q.sel), m = e?.getScreenCTM?.();
         if (!m || !ev || typeof ev.clientX !== "number") return F(0) + N(0) + N(0);
@@ -426,6 +433,12 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const fd = new FormData();
         each(fx.fields, (h) => fd.append(h.name, h.$ !== "FromCookie" ? h.value : (cookie(h.cookie) ?? "")));
         each(fx.parts, (p) => {
+          if (p.$ === "Kept") {
+            // a file kept by handle (QFiles), until Forget
+            const f = files.get(p.file);
+            if (f) fd.append(p.name, f, f.name);
+            return;
+          }
           const fs = [...(q1(p.sel)?.files ?? [])];
           if (p.$ === "OneFile") {
             if (fs.length) fd.append(p.name, fs[0], fs[0].name);

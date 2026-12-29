@@ -24,10 +24,23 @@ import ../Web.bend as W
 # Visit (#visit): the page goes to a URL (here #went, so it stays to be read).
 
 type S is Data:
-  S{+said: String}
+  S{+said: String, +kept: U32}
 
 def init() -> S:
-  S{""}
+  S{"", 0}
+
+# #pick's file kept by handle as it is chosen (QFiles at its change), and
+# sent last (Kept), after the input was emptied: the handle holds the file,
+# the input no longer does; a handle never given (99) adds nothing
+def kept(+h: U32) -> List<&2, W.Effect>:
+  [W.SetProp{"#pick", "value", ""}, W.Parts{"kept", "POST", "/form", [], [W.Header{"load", "0"}], [W.OneFile{"list", "#pick"}, W.Kept{"curve", h}, W.Kept{"gone", 99}]}]
+
+def handle.of(gs: List<&2, W.Got>) -> U32:
+  match gs:
+    case Con{W.AFiles{Con{W.Picked{+handle, name, kind, size}, t}}, r}:
+      handle
+    case r:
+      0
 
 def echo() -> W.Effect:
   W.Fetch{"echo", "POST", "/echo", [W.Header{"X-Auth-Token", "t0k"}, W.Header{"Content-Type", "application/json"}, W.FromCookie{"X-Xsrf", "tok"}, W.FromCookie{"X-None", "nope"}], "{\"a\":\"ü😀\"}"}
@@ -100,34 +113,54 @@ def after(+tag: String) -> List<&2, W.Effect>:
   after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"), String.eq(tag, "parts"))
 
 def answered(+tag: String) -> Bool:
-  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named") || String.eq(tag, "pasted")
+  String.eq(tag, "kept") || String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named") || String.eq(tag, "pasted")
 
-def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
+def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +k: U32, +tag: String, +v: String) -> S & W.Next:
   match go dl cl vi ans:
     case True{} _ _ _ _:
-      (S{x}, W.Keep{[echo()]})
+      (S{x, k}, W.Keep{[echo()]})
     case False{} True{} _ _ _:
-      (S{x}, W.Keep{[download()]})
+      (S{x, k}, W.Keep{[download()]})
     case False{} False{} True{} _ _:
-      (S{x}, W.Keep{[clip(), W.ClipRead{"pasted"}]})
+      (S{x, k}, W.Keep{[W.Measure{"clipok", [W.QClip{}]}, clip(), W.ClipRead{"pasted"}]})
     case False{} False{} False{} True{} _:
-      (S{x}, W.Keep{[W.Visit{"#went"}]})
+      (S{x, k}, W.Keep{[W.Visit{"#went"}]})
     case False{} False{} False{} False{} True{}:
-      (S{x ++ told.any(String.eq(tag, "named"), tag, v)}, W.Draw{after(tag)})
+      (S{x ++ told.any(String.eq(tag, "named"), tag, v), k}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "named"), kept(k), after(tag))})
     case False{} False{} False{} False{} False{}:
       # the first step (start) draws: a Keep then would leave the page blank
-      (S{x}, W.Draw{[]})
+      (S{x, k}, W.Draw{[]})
+
+# QClip's answer, asked for at each copy: whether the page may use the
+# clipboard ("1" in a secure context with the Clipboard API, else "0")
+def clip.ok(gs: List<&2, W.Got>) -> String:
+  match gs:
+    case Con{W.AStr{+s}, r}:
+      s
+    case r:
+      "?"
+
+def picked(pick: Bool, got: Bool, ok: Bool, +x: String, +k: U32, +tag: String, +v: String) -> S & W.Next:
+  match pick got ok:
+    case True{} _ _:
+      (S{x, k}, W.Keep{[W.Measure{"pickedm", [W.QFiles{}]}]})
+    case False{} True{} _:
+      (S{x, handle.of(W.answers([W.QFiles{}], v))}, W.Keep{[]})
+    case False{} False{} True{}:
+      (S{x ++ "clipok " ++ clip.ok(W.answers([W.QClip{}], v)) ++ ";", k}, W.Draw{[]})
+    case False{} False{} False{}:
+      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip"), String.eq(tag, "visit"), answered(tag), x, k, tag, v)
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
-    case S{+x} W.Input{at, +tag, +v}:
-      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip"), String.eq(tag, "visit"), answered(tag), x, tag, v)
+    case S{+x, +k} W.Input{at, +tag, +v}:
+      picked(String.eq(tag, "picked"), String.eq(tag, "pickedm"), String.eq(tag, "clipok"), x, k, tag, v)
 
 def view(s: S) -> W.Html:
   match s:
-    case S{+x}:
+    case S{+x, k}:
       W.el("div", [], [W.el("button", [W.Prop{"id", "go"}, W.On{"click", "go"}], [W.text("go")]),
-                       W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "pick"}], []),
+                       W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "pick"}, W.On{"change", "picked"}], []),
                        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "none"}], []),
                        W.el("input", [W.Prop{"type", "file"}, W.Prop{"id", "many"}, W.Prop{"multiple", "true"}], []),
                        W.el("button", [W.Prop{"id", "dl"}, W.On{"click", "dl"}], [W.text("download")]),
