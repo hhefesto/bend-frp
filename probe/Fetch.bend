@@ -22,6 +22,9 @@ import ../Web.bend as W
 # Download (#dl): a text offered as a file to save, its name and type.
 # Clip (#clip): a text to the clipboard, then ClipRead reads it back.
 # Visit (#visit): the page goes to a URL (here #went, so it stays to be read).
+# Prompt (#ask): a question with a box, answered (1 and the text) and
+# dismissed (0). After the kept Parts (with a Made part, a document as a
+# file), ReadText reads the kept file as text, then a handle never given.
 
 type S is Data:
   S{+said: String, +kept: U32}
@@ -33,7 +36,8 @@ def init() -> S:
 # sent last (Kept), after the input was emptied: the handle holds the file,
 # the input no longer does; a handle never given (99) adds nothing
 def kept(+h: U32) -> List<&2, W.Effect>:
-  [W.SetProp{"#pick", "value", ""}, W.Parts{"kept", "POST", "/form", [], [W.Header{"load", "0"}], [W.OneFile{"list", "#pick"}, W.Kept{"curve", h}, W.Kept{"gone", 99}]}]
+  [W.SetProp{"#pick", "value", ""}, W.Parts{"kept", "POST", "/form", [], [W.Header{"load", "0"}], [W.OneFile{"list", "#pick"}, W.Kept{"curve", h}, W.Kept{"gone", 99}, W.Made{"doc", "x.json", "application/json", "{\"ü\": 1}"}]}]
+
 
 def handle.of(gs: List<&2, W.Got>) -> U32:
   match gs:
@@ -113,7 +117,18 @@ def after(+tag: String) -> List<&2, W.Effect>:
   after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"), String.eq(tag, "parts"))
 
 def answered(+tag: String) -> Bool:
-  String.eq(tag, "kept") || String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named") || String.eq(tag, "pasted")
+  String.eq(tag, "kept") || String.eq(tag, "read") || String.eq(tag, "unread") || String.eq(tag, "asked") || String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named") || String.eq(tag, "pasted")
+
+# what an answer sends next: after the kept Parts, the kept file read as
+# text (ReadText), then a handle never given read (0, why, "")
+def next(+tag: String, +k: U32) -> List<&2, W.Effect>:
+  Bool.pick(List<&2, W.Effect>, String.eq(tag, "named"), kept(k),
+    Bool.pick(List<&2, W.Effect>, String.eq(tag, "kept"), [W.ReadText{"read", k}],
+      Bool.pick(List<&2, W.Effect>, String.eq(tag, "read"), [W.ReadText{"unread", 99}], after(tag))))
+
+# an answer told as its fields, joined by "|"
+def told.fields(+tag: String, +v: String) -> String:
+  tag ++ " " ++ String.join(W.fields(v), "|") ++ ";"
 
 def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +k: U32, +tag: String, +v: String) -> S & W.Next:
   match go dl cl vi ans:
@@ -122,11 +137,12 @@ def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +k: U32, 
     case False{} True{} _ _ _:
       (S{x, k}, W.Keep{[download()]})
     case False{} False{} True{} _ _:
-      (S{x, k}, W.Keep{[W.Measure{"clipok", [W.QClip{}]}, clip(), W.ClipRead{"pasted"}]})
+      (S{x, k}, W.Keep{Bool.pick(List<&2, W.Effect>, String.eq(tag, "ask"), [W.Prompt{"asked", "Save as", "x.json"}], [W.Measure{"clipok", [W.QClip{}]}, clip(), W.ClipRead{"pasted"}])})
     case False{} False{} False{} True{} _:
       (S{x, k}, W.Keep{[W.Visit{"#went"}]})
     case False{} False{} False{} False{} True{}:
-      (S{x ++ told.any(String.eq(tag, "named"), tag, v), k}, W.Draw{Bool.pick(List<&2, W.Effect>, String.eq(tag, "named"), kept(k), after(tag))})
+      +plain = String.eq(tag, "read") || String.eq(tag, "unread") || String.eq(tag, "asked")
+      (S{x ++ Bool.pick(String, plain, told.fields(tag, v), told.any(String.eq(tag, "named"), tag, v)), k}, W.Draw{next(tag, k)})
     case False{} False{} False{} False{} False{}:
       # the first step (start) draws: a Keep then would leave the page blank
       (S{x, k}, W.Draw{[]})
@@ -149,7 +165,7 @@ def picked(pick: Bool, got: Bool, ok: Bool, +x: String, +k: U32, +tag: String, +
     case False{} False{} True{}:
       (S{x ++ "clipok " ++ clip.ok(W.answers([W.QClip{}], v)) ++ ";", k}, W.Draw{[]})
     case False{} False{} False{}:
-      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip"), String.eq(tag, "visit"), answered(tag), x, k, tag, v)
+      upd(String.eq(tag, "go"), String.eq(tag, "dl"), String.eq(tag, "clip") || String.eq(tag, "ask"), String.eq(tag, "visit"), answered(tag), x, k, tag, v)
 
 def update(s: S, i: W.Input) -> S & W.Next:
   match s i:
@@ -166,6 +182,7 @@ def view(s: S) -> W.Html:
                        W.el("button", [W.Prop{"id", "dl"}, W.On{"click", "dl"}], [W.text("download")]),
                        W.el("button", [W.Prop{"id", "clip"}, W.On{"click", "clip"}], [W.text("copy")]),
                        W.el("button", [W.Prop{"id", "visit"}, W.On{"click", "visit"}], [W.text("visit")]),
+                       W.el("button", [W.Prop{"id", "ask"}, W.On{"click", "ask"}], [W.text("ask")]),
                        W.el("p", [W.Prop{"id", "said"}], [W.text(x)])])
 
 def step(s: S, i: W.Input) -> S & W.Out:

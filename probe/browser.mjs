@@ -144,7 +144,7 @@ try {
     { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from("C") },
   ]);
   await p.click("#go");
-  await p.waitForFunction(() => document.getElementById("said").textContent.includes("kept"), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.getElementById("said").textContent.includes("unread"), null, { timeout: 5000 }).catch(() => {});
   r.fetched = await txt("#said");
   want("fetch", r.fetched, 'echo 201 ok t0k|application/json|n3w=1|-|{"a":"ü😀"};missing 404 not ok nope;'
     + "form 201 ok multipart/form-data|n3w=1|name=AAnalyzer 6.1 ü,tok=n3w=1,installer(a.zip application/zip)=PK!;unchosen 0 not ok no file;"
@@ -152,7 +152,18 @@ try {
     + "forms0 201 ok multipart/form-data|-|f0(a.txt text/plain)=A,f1(b.txt text/plain)=B,f2(c.csv text/csv)=C;"
     + "parts 201 ok multipart/form-data|-|load=1,list(a.zip application/zip)=PK!,data0(a.txt text/plain)=A,data1(b.txt text/plain)=B,data2(c.csv text/csv)=C;"
     + "named 200 <p>r</p> attachment; filename=\"r_sum_.html\"; filename*=UTF-8''r%C3%A9sum%C3%A9.html||text/html; charset=utf-8;"
-    + "kept 201 ok multipart/form-data|-|load=0,curve(a.zip application/zip)=PK!;");
+    + "kept 201 ok multipart/form-data|-|load=0,curve(a.zip application/zip)=PK!,doc(x.json application/json)={\"ü\": 1};"
+    + "read 1|PK!|utf-8;unread 0|no such file|;");
+  // Prompt: answered with a text, then dismissed; what it asked, from where
+  const asked = [];
+  const onAsk = (d) => { asked.push(d.type() + ":" + d.message() + ":" + d.defaultValue()); asked.length === 1 ? d.accept("y.json") : d.dismiss(); };
+  p.on("dialog", onAsk);
+  await p.click("#ask");
+  await p.click("#ask");
+  await p.waitForFunction(() => (document.getElementById("said").textContent.match(/asked/g) ?? []).length >= 2, null, { timeout: 5000 }).catch(() => {});
+  p.off("dialog", onAsk);
+  r.asked = asked.join(",") + " " + (await txt("#said")).match(/asked [^;]*;/g)?.join("");
+  want("prompt", r.asked, "prompt:Save as:x.json,prompt:Save as:x.json asked 1|y.json;asked 0|;");
   // Download: the text offered as a file, under its name
   const [d] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click("#dl")]);
   r.download = d.suggestedFilename() + "|" + readFileSync(await d.path(), "utf8");

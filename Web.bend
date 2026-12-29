@@ -100,6 +100,9 @@ type Part is Data:
   # any longer (its input emptied or drawn again, a file dropped or
   # pasted); a handle forgotten or never given adds nothing
   Kept{+name: String, +file: U32}
+  # a file made of this text (UTF-8), named file, of the type kind: a
+  # document the page holds sent as if it had been chosen
+  Made{+name: String, +file: String, +kind: String, +text: String}
 
 # What the app asks of the world: each answer comes back as an Input.
 type Effect is Data:
@@ -268,6 +271,10 @@ type Effect is Data:
   Open{+url: String}
   Reload{}
   Confirm{+tag: String, +text: String}
+  # A question with a box, starting from value (the browser's prompt), done
+  # at once as a Confirm is: Input{tag, fields: 1 and the text typed}, or 0
+  # and "" when it was dismissed (read as a Fetch's answer: reply).
+  Prompt{+tag: String, +text: String, +value: String}
   # Input{tag, value} made at once, stepped right after this input (within
   # the same event, so a Prevent there still counts): a question of the
   # page's own answering on the app's behalf, as a Confirm would.
@@ -285,6 +292,11 @@ type Effect is Data:
   Upload{+tag: String, +url: String, +file: U32}
   Decode{+tag: String, +file: U32}
   ReadUrl{+tag: String, +file: U32}
+  # A file read whole as text: as UTF-8 (a byte order mark dropped) when it
+  # is, else as Windows-1252: Input{tag, fields: 1, the text, "utf-8" or
+  # "windows-1252"}; 0, why, and "" when it cannot be read (read as a
+  # Fetched's answer: replied, the encoding its first header).
+  ReadText{+tag: String, +file: U32}
   Redraw{+tag: String, +file: U32, +w: U32, +h: U32, +kind: String, +quality: F32, +bg: String}
   Forget{+file: U32}
   # What fails in runtime.js (an input dropped, a redraw, an effect) as

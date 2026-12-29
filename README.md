@@ -369,6 +369,17 @@ runs a window:
   `Kept{name, file}` is a file kept by its handle (`QFiles`) as the part
   `name`: one no input holds any longer (the input emptied so the same
   file can be chosen again, or drawn afresh), until `Forget`.
+  `Made{name, file, kind, text}` is a file made of the text (UTF-8),
+  named `file`, of the type `kind`: a document the page holds, sent as if
+  it had been chosen.
+- `Prompt{tag, text, value}`: the browser's question with a box, starting
+  from `value`, done at once as a `Confirm` is: `Input{tag, fields: 1 and
+  the text typed}`, 0 and "" when dismissed (`W.reply`).
+- `ReadText{tag, file}`: a file kept by handle (`QFiles`) read whole as
+  text, as UTF-8 (a byte order mark dropped) when it is, else as
+  Windows-1252: `Input{tag, fields: 1, the text, "utf-8" or
+  "windows-1252"}`; 0, why and "" when it cannot be read (`W.replied`, the
+  encoding its first header).
 - `Download{name, kind, text}`: text the app made offered as a file to
   save (a CSV, an exported SVG), as a page's download link to a blob is.
   The browser may change the name to suit its own rules (WebKit puts `_`

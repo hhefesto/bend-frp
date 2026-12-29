@@ -433,6 +433,10 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         const fd = new FormData();
         each(fx.fields, (h) => fd.append(h.name, h.$ !== "FromCookie" ? h.value : (cookie(h.cookie) ?? "")));
         each(fx.parts, (p) => {
+          if (p.$ === "Made") {
+            fd.append(p.name, new File([p.text], p.file, { type: p.kind }), p.file);
+            return;
+          }
           if (p.$ === "Kept") {
             // a file kept by handle (QFiles), until Forget
             const f = files.get(p.file);
@@ -745,6 +749,18 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
       answer(fx.tag, fx.value);
     } else if (fx.$ === "Confirm") {
       answer(fx.tag, confirm(fx.text) ? "yes" : "no");
+    } else if (fx.$ === "Prompt") {
+      const v = prompt(fx.text, fx.value);
+      answer(fx.tag, v === null ? F(0) + F("") : F(1) + F(v));
+    } else if (fx.$ === "ReadText") {
+      const f = files.get(fx.file);
+      if (!f) return answer(fx.tag, F(0) + F("no such file") + F(""));
+      f.arrayBuffer().then((b) => {
+        let t, enc = "utf-8";
+        try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); }
+        catch (_) { enc = "windows-1252"; t = new TextDecoder("windows-1252").decode(b); }
+        fire(fx.tag, F(1) + F(t) + F(enc));
+      }, (e) => fire(fx.tag, F(0) + F(String(e)) + F("")));
     } else if (fx.$ === "Upload") {
       const f = files.get(fx.file);
       if (!f) return answer(fx.tag, F(0) + F("no such file"));
