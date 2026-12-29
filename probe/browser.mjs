@@ -163,6 +163,7 @@ try {
   await p.evaluate(() => {
     window.__clip = [];
     navigator.clipboard.writeText = (t) => (window.__clip.push("api:" + t), Promise.resolve());
+    navigator.clipboard.readText = () => Promise.resolve((window.__clip.filter((c) => c.startsWith("api:")).pop() ?? "api:").slice(4));
     document.execCommand = (c) => (window.__clip.push(c + ":" + document.activeElement.value), true);
   });
   await p.click("#clip");
@@ -170,6 +171,11 @@ try {
   await p.click("#clip");
   r.clip = await p.evaluate(() => window.__clip.join("|") + "|" + document.querySelectorAll("textarea").length);
   want("clip", r.clip, "api:citation ü😀\nline 2|copy:citation ü😀\nline 2|0");
+  // ClipRead: the text read back after each copy (the Clipboard API's, in a
+  // secure context), and nothing (status 0) where the page may not read it
+  await p.waitForFunction(() => (document.getElementById("said").textContent.match(/pasted /g) ?? []).length >= 2, null, { timeout: 5000 }).catch(() => {});
+  r.pasted = await p.evaluate(() => (document.getElementById("said").textContent.match(/pasted [^;]*;/g) ?? []).join(""));
+  want("pasted", r.pasted, "pasted 200 ok citation ü😀\nline 2;pasted 0 not ok ;");
   // Visit: the page goes to the URL, as a followed link (location.assign)
   await p.click("#visit");
   await p.waitForFunction(() => location.hash === "#went", null, { timeout: 5000 }).catch(() => {});

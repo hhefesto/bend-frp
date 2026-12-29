@@ -20,7 +20,7 @@ import ../Web.bend as W
 # (X-None), read back by W.replied.
 #
 # Download (#dl): a text offered as a file to save, its name and type.
-# Clip (#clip): a text to the clipboard.
+# Clip (#clip): a text to the clipboard, then ClipRead reads it back.
 # Visit (#visit): the page goes to a URL (here #went, so it stays to be read).
 
 type S is Data:
@@ -100,7 +100,7 @@ def after(+tag: String) -> List<&2, W.Effect>:
   after.go(String.eq(tag, "echo"), String.eq(tag, "missing"), String.eq(tag, "form"), String.eq(tag, "unchosen"), String.eq(tag, "forms"), String.eq(tag, "forms0"), String.eq(tag, "parts"))
 
 def answered(+tag: String) -> Bool:
-  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named")
+  String.eq(tag, "echo") || String.eq(tag, "missing") || String.eq(tag, "form") || String.eq(tag, "unchosen") || String.eq(tag, "forms") || String.eq(tag, "forms0") || String.eq(tag, "parts") || String.eq(tag, "named") || String.eq(tag, "pasted")
 
 def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: String, +v: String) -> S & W.Next:
   match go dl cl vi ans:
@@ -109,7 +109,7 @@ def upd(go: Bool, dl: Bool, cl: Bool, vi: Bool, ans: Bool, +x: String, +tag: Str
     case False{} True{} _ _ _:
       (S{x}, W.Keep{[download()]})
     case False{} False{} True{} _ _:
-      (S{x}, W.Keep{[clip()]})
+      (S{x}, W.Keep{[clip(), W.ClipRead{"pasted"}]})
     case False{} False{} False{} True{} _:
       (S{x}, W.Keep{[W.Visit{"#went"}]})
     case False{} False{} False{} False{} True{}:

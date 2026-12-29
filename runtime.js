@@ -555,6 +555,15 @@ export function mount(App, root, host = (globalThis.bendFrp ??= {})) {
         } catch (_) {}
         a.remove();
       }
+    } else if (fx.$ === "ClipRead") {
+      const no = () => fire(fx.tag, F(0) + F(""));
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext)
+          navigator.clipboard.readText().then((t) => fire(fx.tag, F(200) + F(t ?? "")), no);
+        else no();
+      } catch (_) {
+        no();
+      }
     } else if (fx.$ === "After") {
       setTimeout(() => fire(fx.tag, ""), fx.ms);
     } else if (fx.$ === "FocusId") {

@@ -392,6 +392,10 @@ runs a window:
   command. Sent from a click's step, which runs while the browser still
   dispatches the click, as a browser asks of a page that writes the
   clipboard.
+- `ClipRead{tag}`: the clipboard's text, read through the Clipboard API
+  (a secure context, and the browser's leave): `Input{tag, fields: 200
+  and the text}`, read as a Fetch's answer (`W.reply`); 0 and "" when
+  the page may not read it (a page then asks for the text in a box).
 - A check box's or a radio's change carries whether it is checked now
   ("true", "false") when the element has `data-carry="checked"`, as
   reflex-dom's checkedChange does (otherwise its `value`, "on"): an app
